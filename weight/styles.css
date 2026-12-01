@@ -14,6 +14,7 @@ button {
 }
 
 body.dark {
+	color-scheme: dark;
 	--primary: #78dc77;
 	--on-primary: #00390a;
 	--primary-container: #005313;
@@ -53,6 +54,7 @@ body.dark {
 }
 
 body.light {
+	color-scheme: light;
 	--primary: #006493;
 	--on-primary: #ffffff;
 	--primary-container: #cae6ff;
@@ -431,6 +433,44 @@ select {
 
 #settingsDialog .settings-row > .settings-trailing-icon {
 	margin-inline-start: auto;
+}
+
+#settingsDialog .settings-switch {
+	cursor: pointer;
+}
+
+.settings-switch-track {
+	box-sizing: border-box;
+	display: flex;
+	flex: none;
+	align-items: center;
+	inline-size: 2.75rem;
+	block-size: 1.5rem;
+	margin-inline-start: auto;
+	padding-inline: 0.1875rem;
+	border: 2px solid var(--outline);
+	border-radius: 999px;
+	background: var(--surface-container-highest);
+}
+
+.settings-switch-track::before {
+	content: "";
+	box-sizing: border-box;
+	flex: none;
+	inline-size: 0.875rem;
+	block-size: 0.875rem;
+	border: 0.4375rem solid var(--outline);
+	border-radius: 50%;
+}
+
+.settings-switch[aria-checked="true"] .settings-switch-track {
+	justify-content: flex-end;
+	border-color: var(--primary);
+	background: var(--primary);
+}
+
+.settings-switch[aria-checked="true"] .settings-switch-track::before {
+	border-color: var(--on-primary);
 }
 
 #settingsDialog .settings-picker {

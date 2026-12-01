@@ -36,6 +36,16 @@
 	</head>
 
 	<body class="light">
+		<script>
+			const themePreferenceKey = "weight.theme";
+			try {
+				if (localStorage.getItem(themePreferenceKey) === "dark") {
+					document.body.classList.replace("light", "dark");
+				}
+			} catch {
+				// Keep the default theme when browser storage is blocked.
+			}
+		</script>
 		<nav class="tracker-links" aria-label="Tracker utilities">
 			<button type="button" class="ripple" onclick="toggleHiddenWeights()">
 				Toggle Smoothing
@@ -180,6 +190,11 @@
 						<span>New Competition</span>
 					</button>
 				</div>
+				<button type="button" id="darkModeSwitch" class="settings-row settings-switch ripple" role="switch" aria-checked="false">
+					<i aria-hidden="true">dark_mode</i>
+					<span>Dark mode</span>
+					<span class="settings-switch-track" aria-hidden="true"></span>
+				</button>
 				<a class="settings-row ripple" href="./privacy/" target="_blank" rel="noopener" aria-label="Privacy Notice (opens in a new tab)">
 					<i aria-hidden="true">privacy_tip</i>
 					<span>Privacy Notice</span>

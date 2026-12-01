@@ -4,6 +4,7 @@ const signoutButton = document.getElementById("signinbutton");
 const settingsButton = document.getElementById("settingsButton");
 const settingsDialog = document.getElementById("settingsDialog");
 const closeSettingsButton = document.getElementById("closeSettingsButton");
+const darkModeSwitch = document.getElementById("darkModeSwitch");
 const sid_progress = document.getElementById("sid_progress");
 const sid_words = document.getElementById("sid_words");
 const welcomeText = document.getElementById("welcomeText");
@@ -545,8 +546,10 @@ function renderRecordList(groups, competition) {
     });
 }
 
-function createDatasets(groups, mode) {
-    const colors = ["#0000ff", "#0964ed", "#ff0000", "#00ff00", "#00b350"];
+function createDatasets(groups, mode, darkMode) {
+    const colors = darkMode
+        ? ["#9696ff", "#65a6ff", "#ff7878", "#72ed72", "#37c985"]
+        : ["#0000ff", "#0964ed", "#ff0000", "#00ff00", "#00b350"];
     return groups.map(({ user, records }) => {
         const baseline = records[records.length - 1].weight;
         let hash = 0;
@@ -572,7 +575,7 @@ function createDatasets(groups, mode) {
     });
 }
 
-function goalLines(groups, competition, mode) {
+function goalLines(groups, competition, mode, darkMode) {
     const ownRecords = groups.find(group => group.user.id === currentUser.id)?.records;
     const records = ownRecords ?? (competition ? [] : GLOBALWeightData);
     if (!records.length) return {};
@@ -582,16 +585,17 @@ function goalLines(groups, competition, mode) {
     const start = mode === "Absolute" ? baseline : 0;
     const target = mode === "Progress" ? 100 : mode === "Relative" ? goal - baseline : goal;
     const beyondGoal = mode === "Progress" ? { yMin: target } : { yMax: target };
+    const color = darkMode ? "255,255,255" : "0,0,0";
     return {
-        lineStart: { type: "line", yMin: start, yMax: start, borderColor: "rgba(0,0,0,0.2)", borderWidth: 2 },
-        goalLine: { type: "line", yMin: target, yMax: target, borderColor: "rgba(0,0,0,0.8)", borderWidth: 2, borderDash: [5, 5] },
+        lineStart: { type: "line", yMin: start, yMax: start, borderColor: `rgba(${color},0.2)`, borderWidth: 2 },
+        goalLine: { type: "line", yMin: target, yMax: target, borderColor: `rgba(${color},0.8)`, borderWidth: 2, borderDash: [5, 5] },
         goalArea: {
             type: "box",
             ...beyondGoal,
             adjustScaleRange: false,
             drawTime: "beforeDatasetsDraw",
             borderWidth: 0,
-            backgroundColor: "rgba(0,0,0,0.25)"
+            backgroundColor: `rgba(${color},${darkMode ? 0.08 : 0.25})`
         }
     };
 }
@@ -604,11 +608,17 @@ function updateCharts() {
     if (!chartReady) return;
 
     const mode = GLOBALmode;
-    const datasets = createDatasets(groups, mode);
-    const annotations = goalLines(groups, competition, mode);
+    const darkMode = document.body.classList.contains("dark");
+    const themeStyles = getComputedStyle(document.body);
+    const color = darkMode ? themeStyles.getPropertyValue("--on-surface-variant").trim() : undefined;
+    const gridColor = darkMode ? themeStyles.getPropertyValue("--outline-variant").trim() : undefined;
+    const datasets = createDatasets(groups, mode, darkMode);
+    const annotations = goalLines(groups, competition, mode, darkMode);
     const xAxis = {
         type: "time",
         time: { unit: "day", displayFormats: { day: "dd MMM" }, tooltipFormat: "dd MMM yyyy" },
+        grid: { color: gridColor },
+        border: { color: gridColor },
         ticks: { autoSkip: true, maxRotation: 0, minRotation: 0 }
     };
     const tooltip = { callbacks: {} };
@@ -617,6 +627,8 @@ function updateCharts() {
         tooltip.callbacks.title = items => competitionDateLabel.format(items[0].parsed.x);
     }
     const yAxis = {
+        grid: { color: gridColor },
+        border: { color: gridColor },
         title: {
             display: true,
             text: mode === "Absolute" ? "Weight (kg)" : mode === "Relative" ? "Weight Change (kg)" : "Progress (%)"
@@ -627,6 +639,7 @@ function updateCharts() {
 
     if (chartInstance) {
         chartInstance.data.datasets = datasets;
+        chartInstance.options.color = color;
         chartInstance.options.scales.x = xAxis;
         chartInstance.options.scales.y = yAxis;
         chartInstance.options.plugins.annotation.annotations = annotations;
@@ -639,6 +652,7 @@ function updateCharts() {
         type: "line",
         data: { datasets },
         options: {
+            color,
             responsive: true,
             maintainAspectRatio: false,
             animation: { duration: 0 },
@@ -771,7 +785,26 @@ async function setupAppCache() {
     }
 }
 
+function applyTheme(darkMode) {
+    document.body.classList.toggle("dark", darkMode);
+    document.body.classList.toggle("light", !darkMode);
+    darkModeSwitch.setAttribute("aria-checked", String(darkMode));
+    document.querySelector('meta[name="theme-color"]').content =
+        getComputedStyle(document.body).getPropertyValue("--background").trim();
+    if (chartInstance) updateCharts();
+}
+
 function init() {
+    applyTheme(document.body.classList.contains("dark"));
+    darkModeSwitch.addEventListener("click", () => {
+        const darkMode = !document.body.classList.contains("dark");
+        applyTheme(darkMode);
+        try {
+            localStorage.setItem(themePreferenceKey, darkMode ? "dark" : "light");
+        } catch {
+            // The theme can still be changed for this visit.
+        }
+    });
     const tabs = [...GraphTabs.querySelectorAll("button")];
     try {
         const savedMode = localStorage.getItem(chartModeKey);
