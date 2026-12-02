@@ -598,8 +598,8 @@ function goalLines(groups, competition, mode, darkMode) {
     const beyondGoal = mode === "Progress" ? { yMin: target } : { yMax: target };
     const color = darkMode ? "255,255,255" : "0,0,0";
     return {
-        lineStart: { type: "line", yMin: start, yMax: start, borderColor: `rgba(${color},0.2)`, borderWidth: 2 },
-        goalLine: { type: "line", yMin: target, yMax: target, borderColor: `rgba(${color},0.8)`, borderWidth: 2, borderDash: [5, 5] },
+        lineStart: { type: "line", yMin: start, yMax: start, adjustScaleRange: false, borderColor: `rgba(${color},0.2)`, borderWidth: 2 },
+        goalLine: { type: "line", yMin: target, yMax: target, adjustScaleRange: false, borderColor: `rgba(${color},0.8)`, borderWidth: 2, borderDash: [5, 5] },
         goalArea: {
             type: "box",
             ...beyondGoal,
@@ -726,6 +726,24 @@ function initGraphTimeline() {
     }
 }
 
+const graphVerticalMargins = {
+    id: "graphVerticalMargins",
+    afterLayout(chart) {
+        const margin = 50;
+        const { height } = chart.chartArea;
+        const scale = chart.scales.y;
+        const { min, max } = scale.getMinMax(false);
+        if (height <= 2 * margin || !Number.isFinite(min) || !Number.isFinite(max) || max <= min) return;
+
+        // Fit the plotted values into the space between the two pixel margins.
+        const padding = (max - min) * margin / (height - 2 * margin);
+        scale.min = min - padding;
+        scale.max = max + padding;
+        scale.ticks = scale.ticks.filter(tick => tick.value >= scale.min && tick.value <= scale.max);
+        scale.configure();
+    }
+};
+
 function updateCharts() {
     const competition = selectedCompetition();
     const groups = groupWeights(GLOBALWeightData);
@@ -741,6 +759,7 @@ function updateCharts() {
     const datasets = createDatasets(groups, mode, darkMode);
     const pointOptions = showGraphPoints ? {} : { radius: 0, hoverRadius: 0, hitRadius: 4 };
     const annotations = goalLines(groups, competition, mode, darkMode);
+    const referenceValues = [annotations.lineStart?.yMin, annotations.goalLine?.yMin].filter(Number.isFinite);
     const xAxis = {
         type: "time",
         ...syncGraphTimeline(),
@@ -762,7 +781,8 @@ function updateCharts() {
             text: mode === "Absolute" ? "Weight (kg)" : mode === "Relative" ? "Weight Change (kg)" : "Progress (%)"
         },
         reverse: mode === "Progress",
-        grace: 5
+        suggestedMin: referenceValues.length ? Math.min(...referenceValues) : undefined,
+        suggestedMax: referenceValues.length ? Math.max(...referenceValues) : undefined
     };
 
     if (chartInstance) {
@@ -780,6 +800,7 @@ function updateCharts() {
     chartInstance = new Chart(document.getElementById("ProgressGraph"), {
         type: "line",
         data: { datasets },
+        plugins: [graphVerticalMargins],
         options: {
             color,
             elements: { point: pointOptions },
