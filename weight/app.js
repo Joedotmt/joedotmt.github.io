@@ -19,6 +19,17 @@ const weightSaveToast = document.getElementById("weightSaveToast");
 const signindialog = document.getElementById("signindialog");
 const signinNotice = document.getElementById("signinNotice");
 const GraphTabs = document.getElementById("GraphTabs");
+const graphOptionsButton = document.getElementById("graphOptionsButton");
+const graphOptionsDialog = document.getElementById("graphOptionsDialog");
+const closeGraphOptionsButton = document.getElementById("closeGraphOptionsButton");
+const graphPointsSwitch = document.getElementById("graphPointsSwitch");
+const graphSmoothingSwitch = document.getElementById("graphSmoothingSwitch");
+const graphTimeline = document.getElementById("graphTimeline");
+const graphTimelineTrack = document.getElementById("graphTimelineTrack");
+const graphTimelineStart = document.getElementById("graphTimelineStart");
+const graphTimelineEnd = document.getElementById("graphTimelineEnd");
+const graphTimelineStartLabel = document.getElementById("graphTimelineStartLabel");
+const graphTimelineEndLabel = document.getElementById("graphTimelineEndLabel");
 const loadingText = document.getElementById('loadingtext');
 const loadingTextLines = Array.from(loadingText.children);
 const competitionSelect = document.getElementById("competitionSelect");
@@ -63,12 +74,16 @@ const competitionTickLabel = new Intl.DateTimeFormat("en-GB", {
     month: "short",
     day: "2-digit"
 });
+const graphTimelineDateLabel = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" });
 const participantNames = new Intl.ListFormat("en-GB");
 let chartInstance = null;
 let chartReady = false;
+let graphTimelineDrag;
+let graphZoomFrame;
 let currentUser = {};
 let GLOBALWeightData = [];
-let showHiddenWeights = true;
+let showGraphPoints = true;
+let smoothGraph = false;
 let competitions = [];
 let preferredCompetitionId = "";
 let competitionsRequest = 0;
@@ -84,11 +99,6 @@ let GLOBALHiddenSeries = new Set();
 function toggleHiddenParticipant(id) {
     if (GLOBALHiddenSeries.has(id)) GLOBALHiddenSeries.delete(id);
     else GLOBALHiddenSeries.add(id);
-}
-
-function toggleHiddenWeights() {
-    showHiddenWeights = !showHiddenWeights;
-    updateCharts();
 }
 
 async function tryRestoreAuth() {
@@ -556,7 +566,7 @@ function createDatasets(groups, mode, darkMode) {
         for (const char of user.username) hash = (hash * 31 + char.charCodeAt(0)) | 0;
 
         const data = records.slice().reverse()
-            .filter(record => showHiddenWeights || !record.hidden)
+            .filter(record => !smoothGraph || !record.hidden)
             .map(record => {
                 let y = record.weight;
                 if (mode === "Relative") y = record.weight - baseline;
@@ -600,6 +610,121 @@ function goalLines(groups, competition, mode, darkMode) {
     };
 }
 
+function timelineBounds() {
+    return { min: graphTimelineStart.valueAsNumber, max: graphTimelineEnd.valueAsNumber };
+}
+
+function timelineMinimumSpan() {
+    return Math.max(1, (graphTimelineEnd.max - graphTimelineStart.min) / 1000);
+}
+
+function renderGraphTimeline() {
+    const min = Number(graphTimelineStart.min);
+    const max = Number(graphTimelineEnd.max);
+    const { min: start, max: end } = timelineBounds();
+    const width = max - min;
+    graphTimelineTrack.style.setProperty("--timeline-start", `${(start - min) / width * 100}%`);
+    graphTimelineTrack.style.setProperty("--timeline-end", `${(max - end) / width * 100}%`);
+    const formatter = selectedCompetition() ? competitionDateLabel : graphTimelineDateLabel;
+    const startLabel = formatter.format(start);
+    const endLabel = formatter.format(end);
+    graphTimelineStartLabel.textContent = startLabel;
+    graphTimelineEndLabel.textContent = endLabel;
+    graphTimelineStart.setAttribute("aria-valuetext", startLabel);
+    graphTimelineEnd.setAttribute("aria-valuetext", endLabel);
+}
+
+function syncGraphTimeline() {
+    const min = GLOBALWeightData.at(-1)?.recordedAt.getTime();
+    const max = GLOBALWeightData[0]?.recordedAt.getTime();
+    if (min === max) {
+        graphTimeline.hidden = true;
+        graphTimelineDrag = undefined;
+        return {};
+    }
+
+    const previousMin = Number(graphTimelineStart.min);
+    const previousMax = Number(graphTimelineEnd.max);
+    if (!graphTimeline.hidden && min === previousMin && max === previousMax) return timelineBounds();
+
+    // Keep an edge anchored to the full extent when new data arrives there.
+    const previous = timelineBounds();
+    const start = graphTimeline.hidden || previous.min === previousMin ? min : Math.max(min, previous.min);
+    const end = graphTimeline.hidden || previous.max === previousMax ? max : Math.min(max, previous.max);
+    graphTimelineStart.min = graphTimelineEnd.min = min;
+    graphTimelineStart.max = graphTimelineEnd.max = max;
+    const keepZoom = end - start >= timelineMinimumSpan();
+    graphTimelineStart.valueAsNumber = keepZoom ? start : min;
+    graphTimelineEnd.valueAsNumber = keepZoom ? end : max;
+    graphTimeline.hidden = false;
+    graphTimelineDrag = undefined;
+    renderGraphTimeline();
+    return timelineBounds();
+}
+
+function updateGraphZoom() {
+    renderGraphTimeline();
+    if (graphZoomFrame !== undefined) return;
+    graphZoomFrame = requestAnimationFrame(() => {
+        graphZoomFrame = undefined;
+        if (graphTimeline.hidden) return;
+        Object.assign(chartInstance.options.scales.x, timelineBounds());
+        chartInstance.update("none");
+    });
+}
+
+function setTimelineStart(value) {
+    graphTimelineStart.valueAsNumber = Math.min(value, graphTimelineEnd.valueAsNumber - timelineMinimumSpan());
+}
+
+function setTimelineEnd(value) {
+    graphTimelineEnd.valueAsNumber = Math.max(value, graphTimelineStart.valueAsNumber + timelineMinimumSpan());
+}
+
+function initGraphTimeline() {
+    const startHandle = graphTimelineStart.parentElement;
+    const endHandle = graphTimelineEnd.parentElement;
+    graphTimelineStart.addEventListener("input", () => {
+        setTimelineStart(graphTimelineStart.valueAsNumber);
+        updateGraphZoom();
+    });
+    graphTimelineEnd.addEventListener("input", () => {
+        setTimelineEnd(graphTimelineEnd.valueAsNumber);
+        updateGraphZoom();
+    });
+    graphTimelineTrack.addEventListener("pointerdown", event => {
+        const { target, button, isPrimary, pointerId, clientX } = event;
+        if (button !== 0 || !isPrimary || target === graphTimelineTrack) return;
+        event.preventDefault();
+        target.querySelector("input")?.focus({ preventScroll: true });
+        const width = graphTimelineTrack.getBoundingClientRect().width;
+        graphTimelineDrag = { target, pointerId, x: clientX, width, ...timelineBounds() };
+        target.setPointerCapture(pointerId);
+    });
+    graphTimelineTrack.addEventListener("pointermove", event => {
+        const drag = graphTimelineDrag;
+        if (drag?.pointerId !== event.pointerId) return;
+        const min = Number(graphTimelineStart.min);
+        const max = Number(graphTimelineEnd.max);
+        const delta = (event.clientX - drag.x) / drag.width * (max - min);
+        if (drag.target === startHandle) {
+            setTimelineStart(drag.min + delta);
+        } else if (drag.target === endHandle) {
+            setTimelineEnd(drag.max + delta);
+        } else {
+            const shift = Math.min(max - drag.max, Math.max(min - drag.min, delta));
+            graphTimelineStart.valueAsNumber = drag.min + shift;
+            graphTimelineEnd.valueAsNumber = drag.max + shift;
+        }
+        updateGraphZoom();
+    });
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+        graphTimelineTrack.addEventListener(type, event => {
+            if (graphTimelineDrag?.pointerId === event.pointerId) graphTimelineDrag = undefined;
+        });
+    }
+}
+
 function updateCharts() {
     const competition = selectedCompetition();
     const groups = groupWeights(GLOBALWeightData);
@@ -613,9 +738,11 @@ function updateCharts() {
     const color = darkMode ? themeStyles.getPropertyValue("--on-surface-variant").trim() : undefined;
     const gridColor = darkMode ? themeStyles.getPropertyValue("--outline-variant").trim() : undefined;
     const datasets = createDatasets(groups, mode, darkMode);
+    const pointOptions = showGraphPoints ? {} : { radius: 0, hoverRadius: 0, hitRadius: 4 };
     const annotations = goalLines(groups, competition, mode, darkMode);
     const xAxis = {
         type: "time",
+        ...syncGraphTimeline(),
         time: { unit: "day", displayFormats: { day: "dd MMM" }, tooltipFormat: "dd MMM yyyy" },
         grid: { color: gridColor },
         border: { color: gridColor },
@@ -640,6 +767,7 @@ function updateCharts() {
     if (chartInstance) {
         chartInstance.data.datasets = datasets;
         chartInstance.options.color = color;
+        chartInstance.options.elements.point = pointOptions;
         chartInstance.options.scales.x = xAxis;
         chartInstance.options.scales.y = yAxis;
         chartInstance.options.plugins.annotation.annotations = annotations;
@@ -653,6 +781,7 @@ function updateCharts() {
         data: { datasets },
         options: {
             color,
+            elements: { point: pointOptions },
             responsive: true,
             maintainAspectRatio: false,
             animation: { duration: 0 },
@@ -839,6 +968,19 @@ function init() {
     });
     settingsButton.addEventListener("click", () => settingsDialog.showModal());
     closeSettingsButton.addEventListener("click", () => settingsDialog.close());
+    graphOptionsButton.addEventListener("click", () => graphOptionsDialog.showModal());
+    closeGraphOptionsButton.addEventListener("click", () => graphOptionsDialog.close());
+    graphPointsSwitch.addEventListener("click", () => {
+        showGraphPoints = !showGraphPoints;
+        graphPointsSwitch.setAttribute("aria-checked", String(showGraphPoints));
+        updateCharts();
+    });
+    graphSmoothingSwitch.addEventListener("click", () => {
+        smoothGraph = !smoothGraph;
+        graphSmoothingSwitch.setAttribute("aria-checked", String(smoothGraph));
+        updateCharts();
+    });
+    initGraphTimeline();
     newCompetitionButton.addEventListener("click", openCompetitionForm);
     competitionFriends.addEventListener("change", () => {
         if (!cancelCompetitionButton.disabled) createCompetitionButton.disabled = !selectedFriends().length;
