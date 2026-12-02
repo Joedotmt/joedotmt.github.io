@@ -46,6 +46,7 @@ const newCompetitionButton = document.getElementById("newCompetitionButton");
 
 // Global state
 const chartModeKey = "weight.chartMode";
+const graphOptionsKey = "weight.graphOptions";
 let GLOBALmode = "Absolute";
 const pocketBase = new PocketBase("https://joemt-weight.fly.dev/");
 const guestId = "soavzbhd6bu6y5r";
@@ -923,6 +924,14 @@ function applyTheme(darkMode) {
     if (chartInstance) updateCharts();
 }
 
+function saveGraphOptions() {
+    try {
+        localStorage.setItem(graphOptionsKey, JSON.stringify({ showGraphPoints, smoothGraph }));
+    } catch {
+        // Graph options still apply for this visit when browser storage is blocked.
+    }
+}
+
 function init() {
     applyTheme(document.body.classList.contains("dark"));
     darkModeSwitch.addEventListener("click", () => {
@@ -970,14 +979,25 @@ function init() {
     closeSettingsButton.addEventListener("click", () => settingsDialog.close());
     graphOptionsButton.addEventListener("click", () => graphOptionsDialog.showModal());
     closeGraphOptionsButton.addEventListener("click", () => graphOptionsDialog.close());
+    try {
+        const savedOptions = JSON.parse(localStorage.getItem(graphOptionsKey));
+        showGraphPoints = savedOptions?.showGraphPoints !== false;
+        smoothGraph = savedOptions?.smoothGraph === true;
+    } catch {
+        // Use the defaults if saved options cannot be read.
+    }
+    graphPointsSwitch.setAttribute("aria-checked", String(showGraphPoints));
+    graphSmoothingSwitch.setAttribute("aria-checked", String(smoothGraph));
     graphPointsSwitch.addEventListener("click", () => {
         showGraphPoints = !showGraphPoints;
         graphPointsSwitch.setAttribute("aria-checked", String(showGraphPoints));
+        saveGraphOptions();
         updateCharts();
     });
     graphSmoothingSwitch.addEventListener("click", () => {
         smoothGraph = !smoothGraph;
         graphSmoothingSwitch.setAttribute("aria-checked", String(smoothGraph));
+        saveGraphOptions();
         updateCharts();
     });
     initGraphTimeline();
