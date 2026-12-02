@@ -721,6 +721,10 @@ h2 {
     height: clamp(16rem, 46svh, 24rem);
   }
 
+  .graph-timeline {
+    padding-inline: 2rem;
+  }
+
   .record-group {
     border-inline: 0;
     border-radius: 0;
