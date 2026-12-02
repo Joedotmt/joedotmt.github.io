@@ -729,7 +729,7 @@ function initGraphTimeline() {
 const graphVerticalMargins = {
     id: "graphVerticalMargins",
     afterLayout(chart) {
-        const margin = 50;
+        const margin = 20;
         const { height } = chart.chartArea;
         const scale = chart.scales.y;
         const { min, max } = scale.getMinMax(false);

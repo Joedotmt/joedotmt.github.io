@@ -715,7 +715,6 @@ h2 {
   .tracker-chart {
     position: static;
     z-index: auto;
-    margin-inline: 1rem;
   }
 
   .tracker-plot {
