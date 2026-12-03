@@ -101,6 +101,10 @@ let weightSaveToastTimeout;
 // NEW: remember which participants are hidden on the graph (persisted)
 let GLOBALHiddenSeries = new Set();
 
+function vibrateFeedback(duration = 10) {
+    if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(duration);
+}
+
 function toggleHiddenParticipant(id) {
     if (GLOBALHiddenSeries.has(id)) GLOBALHiddenSeries.delete(id);
     else GLOBALHiddenSeries.add(id);
@@ -388,6 +392,7 @@ async function createCompetition(event) {
     rememberCompetition(record.id);
     renderCompetitionOptions();
     showCompetitionPage(false);
+    vibrateFeedback(20);
     await Promise.all([refreshCompetitionWeights(), loadCompetitions()]);
 }
 
@@ -719,6 +724,7 @@ function initGraphTimeline() {
         const width = graphTimelineTrack.getBoundingClientRect().width;
         graphTimelineDrag = { target, pointerId, x: clientX, width, ...timelineBounds() };
         target.setPointerCapture(pointerId);
+        vibrateFeedback();
     });
     graphTimelineTrack.addEventListener("pointermove", event => {
         const drag = graphTimelineDrag;
@@ -895,6 +901,7 @@ async function logWeight(event) {
     weightForm.reset();
     weightFormDialog.close();
     weightSaveToast.textContent = "Weigh-in saved.";
+    vibrateFeedback(20);
     weightSaveToastTimeout = setTimeout(() => {
         weightSaveToast.textContent = "";
     }, 4000);
@@ -1022,23 +1029,101 @@ function positionGraphOptions() {
         maxHeight = Math.max(0, openAbove ? spaceAbove : spaceBelow);
     }
 
+    // Keep the opening motion outside the plot if the menu has to move beside or below it.
+    const originX = left >= plot.right ? left : trigger.left + trigger.width / 2;
+    const originY = top >= plot.bottom ? top : trigger.top + trigger.height / 2;
     Object.assign(graphOptionsDialog.style, {
-        left: `${left}px`, top: `${top}px`, maxBlockSize: `${maxHeight}px`
+        left: `${left}px`,
+        top: `${top}px`,
+        maxBlockSize: `${maxHeight}px`,
+        transformOrigin: `${originX - left}px ${originY - top}px`
     });
 }
 
 function initGraphOptionsDialog() {
-    graphOptionsButton.addEventListener("click", () => {
+    let press;
+    let suppressPointerClick = false;
+    let highlightedSwitch;
+
+    function openGraphOptions() {
+        graphOptionsDialog.show();
+        graphOptionsButton.setAttribute("aria-expanded", "true");
+        positionGraphOptions();
+        vibrateFeedback();
+    }
+
+    function highlightSwitch(option) {
+        if (option === highlightedSwitch) return;
+        highlightedSwitch?.classList.remove("graph-option-highlighted");
+        highlightedSwitch = option;
+        highlightedSwitch?.classList.add("graph-option-highlighted");
+    }
+
+    function switchAt(target) {
+        return graphOptionsDialog.contains(target) ? target.closest(".settings-switch") : null;
+    }
+
+    function movedFromPress(event) {
+        return Math.hypot(event.clientX - press.x, event.clientY - press.y) >= 6;
+    }
+
+    graphOptionsButton.addEventListener("pointerdown", event => {
+        if (!event.isPrimary || event.button !== 0 || press) return;
+        suppressPointerClick = false;
+        if (graphOptionsDialog.open || (event.pointerType !== "touch" && event.pointerType !== "pen")) return;
+
+        event.preventDefault();
+        press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+        suppressPointerClick = true;
+        graphOptionsButton.setPointerCapture(event.pointerId);
+        openGraphOptions();
+    });
+    graphOptionsButton.addEventListener("pointermove", event => {
+        if (event.pointerId === press?.pointerId) {
+            const option = movedFromPress(event) ? switchAt(document.elementFromPoint(event.clientX, event.clientY)) : null;
+            highlightSwitch(option);
+        }
+    });
+    graphOptionsButton.addEventListener("pointerup", event => {
+        if (event.pointerId !== press?.pointerId) return;
+        const dragged = movedFromPress(event);
+        press = undefined;
+        highlightSwitch(null);
+        if (!dragged) return;
+
+        const target = document.elementFromPoint(event.clientX, event.clientY);
+        const option = switchAt(target);
+        if (option) option.click();
+        else if (!graphOptionsButton.contains(target) && !graphOptionsDialog.contains(target)) graphOptionsDialog.close();
+    });
+    for (const type of ["pointercancel", "lostpointercapture"]) {
+        graphOptionsButton.addEventListener(type, event => {
+            if (event.pointerId === press?.pointerId) {
+                press = undefined;
+                graphOptionsDialog.close();
+            }
+        });
+    }
+    graphOptionsButton.addEventListener("contextmenu", event => {
+        if (press) event.preventDefault();
+    });
+    graphOptionsButton.addEventListener("click", event => {
+        // A captured touch can still emit a click on the trigger after pointerup.
+        if (suppressPointerClick && (event.detail > 0 || event.pointerType)) {
+            suppressPointerClick = false;
+            return;
+        }
         if (graphOptionsDialog.open) {
             graphOptionsDialog.close();
             return;
         }
-        graphOptionsDialog.show();
-        graphOptionsButton.setAttribute("aria-expanded", "true");
-        positionGraphOptions();
+        openGraphOptions();
     });
     graphOptionsDialog.addEventListener("close", () => {
-        graphOptionsButton.setAttribute("aria-expanded", String(graphOptionsDialog.open));
+        if (graphOptionsDialog.open) return;
+        press = undefined;
+        highlightSwitch(null);
+        graphOptionsButton.setAttribute("aria-expanded", "false");
     });
     document.addEventListener("click", event => {
         if (graphOptionsDialog.open && !graphOptionsDialog.contains(event.target) && !graphOptionsButton.contains(event.target)) {
@@ -1060,6 +1145,7 @@ function init() {
     applyTheme(document.body.classList.contains("dark"));
     darkModeSwitch.addEventListener("click", () => {
         const darkMode = !document.body.classList.contains("dark");
+        vibrateFeedback();
         applyTheme(darkMode);
         try {
             localStorage.setItem(themePreferenceKey, darkMode ? "dark" : "light");
@@ -1081,6 +1167,7 @@ function init() {
             GraphTabs.querySelector('[aria-pressed="true"]').setAttribute("aria-pressed", "false");
             tab.setAttribute("aria-pressed", "true");
             GLOBALmode = tab.value;
+            vibrateFeedback();
             try {
                 localStorage.setItem(chartModeKey, GLOBALmode);
             } catch {
@@ -1103,6 +1190,7 @@ function init() {
     settingsButton.addEventListener("click", () => {
         settingsDialog.classList.remove("settings-returning");
         settingsDialog.showModal();
+        vibrateFeedback();
     });
     closeSettingsButton.addEventListener("click", () => {
         if (competitionForm.hidden) settingsDialog.close();
@@ -1130,12 +1218,14 @@ function init() {
     graphPointsSwitch.addEventListener("click", () => {
         showGraphPoints = !showGraphPoints;
         graphPointsSwitch.setAttribute("aria-checked", String(showGraphPoints));
+        vibrateFeedback();
         saveGraphOptions();
         updateCharts();
     });
     graphSmoothingSwitch.addEventListener("click", () => {
         smoothGraph = !smoothGraph;
         graphSmoothingSwitch.setAttribute("aria-checked", String(smoothGraph));
+        vibrateFeedback();
         saveGraphOptions();
         updateCharts();
     });

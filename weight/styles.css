@@ -94,7 +94,7 @@ body.light {
 }
 
 body {
-  --motion-enter-easing: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --motion-standard-easing: cubic-bezier(0.2, 0, 0, 1);
   --motion-decelerate-easing: cubic-bezier(0, 0, 0, 1);
   font-family: "Roboto Mono", monospace, Arial, sans-serif;
   font-weight: 600;
@@ -255,6 +255,11 @@ select {
   display: flex;
   align-items: center;
   gap: 0.25rem;
+}
+
+#graphOptionsButton {
+  touch-action: none;
+  -webkit-touch-callout: none;
 }
 
 #GraphTabs {
@@ -548,6 +553,10 @@ select {
   padding: 0.625rem 0.875rem;
 }
 
+.graph-options-dialog .settings-row.graph-option-highlighted {
+  background: var(--secondary-container);
+}
+
 #settingsDialog [hidden] {
   display: none;
 }
@@ -613,22 +622,22 @@ select {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  dialog.max[open] {
-    animation: full-screen-dialog-enter 300ms var(--motion-enter-easing) both;
-  }
-
+  dialog.max[open],
   #competitionForm:not([hidden]),
   .settings-returning #settingsMain:not([hidden]) {
-    animation: settings-enter 250ms var(--motion-enter-easing) both;
+    animation:
+      settings-enter 280ms var(--motion-standard-easing) both,
+      dialog-fade-in 100ms var(--motion-decelerate-easing) both;
   }
 
   .settings-returning #settingsMain {
-    --settings-enter-offset: -2rem;
+    --settings-enter-offset: -1.5rem;
   }
 
   .graph-options-dialog[open] {
-    transform-origin: top right;
-    animation: graph-options-enter 180ms var(--motion-decelerate-easing) both;
+    animation:
+      graph-options-enter 180ms var(--motion-standard-easing) both,
+      dialog-fade-in 90ms var(--motion-decelerate-easing) both;
   }
 
   .settings-switch-track,
@@ -645,22 +654,21 @@ select {
   }
 }
 
-@keyframes full-screen-dialog-enter {
-  from {
-    transform: translateY(clamp(3rem, 12svh, 6rem));
-  }
-}
-
 @keyframes settings-enter {
   from {
-    transform: translateX(var(--settings-enter-offset, 2rem));
+    transform: translateX(var(--settings-enter-offset, 1.5rem));
   }
 }
 
 @keyframes graph-options-enter {
   from {
-    opacity: 0;
     scale: 0.94;
+  }
+}
+
+@keyframes dialog-fade-in {
+  from {
+    opacity: 0;
   }
 }
 
