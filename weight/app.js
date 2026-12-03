@@ -1165,6 +1165,7 @@ function initGraphOptionsDialog() {
         if (option) {
             if (option !== previousHighlight) vibrateFeedback();
             option.click();
+            dismissDialog(graphOptionsDialog);
         } else if (!graphOptionsButton.contains(target) && !graphOptionsDialog.contains(target)) {
             dismissDialog(graphOptionsDialog);
         }
