@@ -105,6 +105,53 @@ function vibrateFeedback(duration = 10) {
     if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(duration);
 }
 
+function animateExit(element, dismiss, { property = "transform", value = "translateX(1.5rem)", duration = 160 } = {}) {
+    if (element.inert) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || !element.animate) {
+        dismiss();
+        return;
+    }
+
+    const styles = getComputedStyle(element);
+    const start = { opacity: styles.opacity, [property]: styles[property] };
+    element.inert = true;
+    const animation = element.animate([start, { opacity: 0, [property]: value }], {
+        duration,
+        easing: "cubic-bezier(0.3, 0, 1, 1)",
+        fill: "forwards"
+    });
+    const finish = () => {
+        element.inert = false;
+        dismiss();
+        animation.cancel();
+    };
+    void animation.finished.then(finish, finish);
+}
+
+function dismissDialog(dialog, afterClose) {
+    if (!dialog.open) {
+        afterClose?.();
+        return;
+    }
+
+    const motion = dialog === graphOptionsDialog ? { property: "scale", value: "0.94", duration: 120 } : undefined;
+    animateExit(dialog, () => {
+        dialog.close();
+        afterClose?.();
+    }, motion);
+}
+
+function handleDialogBack(dialog, goBack) {
+    const onBack = event => {
+        event.preventDefault();
+        goBack();
+    };
+    dialog.addEventListener("cancel", onBack);
+    dialog.addEventListener("keydown", event => {
+        if (event.key === "Escape") onBack(event);
+    });
+}
+
 function toggleHiddenParticipant(id) {
     if (GLOBALHiddenSeries.has(id)) GLOBALHiddenSeries.delete(id);
     else GLOBALHiddenSeries.add(id);
@@ -320,6 +367,10 @@ function showCompetitionPage(show) {
     (show ? closeSettingsButton : newCompetitionButton).focus({ preventScroll: true });
 }
 
+function dismissCompetitionPage() {
+    animateExit(competitionForm, () => showCompetitionPage(false));
+}
+
 async function openCompetitionForm() {
     const request = ++competitionFriendsRequest;
     const friends = [...new Set(currentUser.friends ?? [])].filter(id => id !== currentUser.id && id !== guestId);
@@ -362,7 +413,7 @@ async function openCompetitionForm() {
 
 async function createCompetition(event) {
     event.preventDefault();
-    if (createCompetitionButton.disabled || !isParticipantAccount()) return;
+    if (competitionForm.inert || createCompetitionButton.disabled || !isParticipantAccount()) return;
     const friends = selectedFriends();
     if (!friends.length) return;
     createCompetitionButton.disabled = true;
@@ -391,7 +442,7 @@ async function createCompetition(event) {
     competitions = [record, ...competitions.filter(competition => competition.id !== record.id)];
     rememberCompetition(record.id);
     renderCompetitionOptions();
-    showCompetitionPage(false);
+    dismissCompetitionPage();
     vibrateFeedback(20);
     await Promise.all([refreshCompetitionWeights(), loadCompetitions()]);
 }
@@ -858,11 +909,12 @@ function openWeightForm() {
     submitButton.formNoValidate = !isParticipantAccount();
     weightFormDialog.showModal();
     weightInput.focus();
+    vibrateFeedback();
 }
 
 async function logWeight(event) {
     event.preventDefault();
-    if (submitButton.disabled) return;
+    if (weightFormDialog.inert || submitButton.disabled) return;
     if (!isParticipantAccount()) {
         submitButton.textContent = "You CAN'T log weights you're mearly a guest";
         return;
@@ -898,13 +950,14 @@ async function logWeight(event) {
         weightInput.readOnly = false;
     }
 
-    weightForm.reset();
-    weightFormDialog.close();
-    weightSaveToast.textContent = "Weigh-in saved.";
     vibrateFeedback(20);
-    weightSaveToastTimeout = setTimeout(() => {
-        weightSaveToast.textContent = "";
-    }, 4000);
+    dismissDialog(weightFormDialog, () => {
+        weightForm.reset();
+        weightSaveToast.textContent = "Weigh-in saved.";
+        weightSaveToastTimeout = setTimeout(() => {
+            weightSaveToast.textContent = "";
+        }, 4000);
+    });
     void loadWeights();
 }
 
@@ -927,9 +980,10 @@ function setSigninDialogMode(mode, message = "") {
         sid_words.style.display = "block";
         signindialog.showModal();
     } else if (mode === "closed") {
-        sid_progress.style.display = "none";
-        sid_words.style.display = "none";
-        signindialog.close();
+        dismissDialog(signindialog, () => {
+            sid_progress.style.display = "none";
+            sid_words.style.display = "none";
+        });
     }
 }
 
@@ -995,13 +1049,13 @@ function saveGraphOptions() {
 }
 
 function positionGraphOptions() {
-    if (!graphOptionsDialog.open) return;
+    if (!graphOptionsDialog.open || graphOptionsDialog.inert) return;
 
     const gap = 8;
     const { clientWidth, clientHeight } = document.documentElement;
     const trigger = graphOptionsButton.getBoundingClientRect();
     if (trigger.bottom <= 0 || trigger.top >= clientHeight) {
-        graphOptionsDialog.close();
+        dismissDialog(graphOptionsDialog);
         return;
     }
 
@@ -1057,6 +1111,7 @@ function initGraphOptionsDialog() {
         highlightedSwitch?.classList.remove("graph-option-highlighted");
         highlightedSwitch = option;
         highlightedSwitch?.classList.add("graph-option-highlighted");
+        if (option) vibrateFeedback();
     }
 
     function switchAt(target) {
@@ -1078,6 +1133,10 @@ function initGraphOptionsDialog() {
         graphOptionsButton.setPointerCapture(event.pointerId);
         openGraphOptions();
     });
+    graphOptionsButton.addEventListener("touchstart", event => {
+        // Claim the touch before the browser recognizes its own long-press gesture.
+        if (press || !graphOptionsDialog.open) event.preventDefault();
+    }, { passive: false });
     graphOptionsButton.addEventListener("pointermove", event => {
         if (event.pointerId === press?.pointerId) {
             const option = movedFromPress(event) ? switchAt(document.elementFromPoint(event.clientX, event.clientY)) : null;
@@ -1087,20 +1146,26 @@ function initGraphOptionsDialog() {
     graphOptionsButton.addEventListener("pointerup", event => {
         if (event.pointerId !== press?.pointerId) return;
         const dragged = movedFromPress(event);
+        const previousHighlight = highlightedSwitch;
         press = undefined;
         highlightSwitch(null);
         if (!dragged) return;
 
         const target = document.elementFromPoint(event.clientX, event.clientY);
         const option = switchAt(target);
-        if (option) option.click();
-        else if (!graphOptionsButton.contains(target) && !graphOptionsDialog.contains(target)) graphOptionsDialog.close();
+        if (option) {
+            if (option !== previousHighlight) vibrateFeedback();
+            option.click();
+        } else if (!graphOptionsButton.contains(target) && !graphOptionsDialog.contains(target)) {
+            dismissDialog(graphOptionsDialog);
+        }
     });
     for (const type of ["pointercancel", "lostpointercapture"]) {
         graphOptionsButton.addEventListener(type, event => {
             if (event.pointerId === press?.pointerId) {
                 press = undefined;
-                graphOptionsDialog.close();
+                highlightSwitch(null);
+                dismissDialog(graphOptionsDialog);
             }
         });
     }
@@ -1114,7 +1179,7 @@ function initGraphOptionsDialog() {
             return;
         }
         if (graphOptionsDialog.open) {
-            graphOptionsDialog.close();
+            dismissDialog(graphOptionsDialog);
             return;
         }
         openGraphOptions();
@@ -1127,14 +1192,13 @@ function initGraphOptionsDialog() {
     });
     document.addEventListener("click", event => {
         if (graphOptionsDialog.open && !graphOptionsDialog.contains(event.target) && !graphOptionsButton.contains(event.target)) {
-            graphOptionsDialog.close();
+            dismissDialog(graphOptionsDialog);
         }
     });
     document.addEventListener("keydown", event => {
         if (event.key === "Escape" && graphOptionsDialog.open) {
             event.preventDefault();
-            graphOptionsDialog.close();
-            graphOptionsButton.focus({ preventScroll: true });
+            dismissDialog(graphOptionsDialog, () => graphOptionsButton.focus({ preventScroll: true }));
         }
     });
     window.addEventListener("resize", positionGraphOptions);
@@ -1178,10 +1242,11 @@ function init() {
     });
     logweightbutton.addEventListener("click", openWeightForm);
     weightForm.addEventListener("submit", logWeight);
-    cancelWeightButton.addEventListener("click", () => weightFormDialog.close());
-    weightFormDialog.addEventListener("cancel", event => {
-        if (submitButton.disabled) event.preventDefault();
-    });
+    const cancelWeightForm = () => {
+        if (!submitButton.disabled) dismissDialog(weightFormDialog);
+    };
+    cancelWeightButton.addEventListener("click", cancelWeightForm);
+    handleDialogBack(weightFormDialog, cancelWeightForm);
     competitionSelect.addEventListener("change", () => {
         rememberCompetition(competitionSelect.value);
         void refreshCompetitionWeights();
@@ -1192,19 +1257,13 @@ function init() {
         settingsDialog.showModal();
         vibrateFeedback();
     });
-    closeSettingsButton.addEventListener("click", () => {
-        if (competitionForm.hidden) settingsDialog.close();
-        else showCompetitionPage(false);
-    });
-    const handleCompetitionBack = event => {
-        if (competitionForm.hidden) return;
-        event.preventDefault();
-        if (!closeSettingsButton.disabled) showCompetitionPage(false);
+    const goBackInSettings = () => {
+        if (closeSettingsButton.disabled) return;
+        if (competitionForm.hidden) dismissDialog(settingsDialog);
+        else dismissCompetitionPage();
     };
-    settingsDialog.addEventListener("cancel", handleCompetitionBack);
-    settingsDialog.addEventListener("keydown", event => {
-        if (event.key === "Escape") handleCompetitionBack(event);
-    });
+    closeSettingsButton.addEventListener("click", goBackInSettings);
+    handleDialogBack(settingsDialog, goBackInSettings);
     initGraphOptionsDialog();
     try {
         const savedOptions = JSON.parse(localStorage.getItem(graphOptionsKey));
@@ -1215,17 +1274,17 @@ function init() {
     }
     graphPointsSwitch.setAttribute("aria-checked", String(showGraphPoints));
     graphSmoothingSwitch.setAttribute("aria-checked", String(smoothGraph));
-    graphPointsSwitch.addEventListener("click", () => {
+    graphPointsSwitch.addEventListener("click", event => {
         showGraphPoints = !showGraphPoints;
         graphPointsSwitch.setAttribute("aria-checked", String(showGraphPoints));
-        vibrateFeedback();
+        if (event.isTrusted) vibrateFeedback();
         saveGraphOptions();
         updateCharts();
     });
-    graphSmoothingSwitch.addEventListener("click", () => {
+    graphSmoothingSwitch.addEventListener("click", event => {
         smoothGraph = !smoothGraph;
         graphSmoothingSwitch.setAttribute("aria-checked", String(smoothGraph));
-        vibrateFeedback();
+        if (event.isTrusted) vibrateFeedback();
         saveGraphOptions();
         updateCharts();
     });
@@ -1235,7 +1294,7 @@ function init() {
         if (!closeSettingsButton.disabled) createCompetitionButton.disabled = !selectedFriends().length;
     });
     competitionForm.addEventListener("submit", createCompetition);
-    signindialog.addEventListener("cancel", event => event.preventDefault());
+    handleDialogBack(signindialog, () => {});
     renderSignInForm();
     void tryRestoreAuth();
     void setupAppCache();
