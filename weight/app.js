@@ -1002,12 +1002,20 @@ async function setupAppCache() {
             return;
         }
 
-        let label = "Update available!";
-        if (data.version) {
-            const fromVersion = currentVersion && currentVersion !== data.version ? `v${currentVersion} → ` : "";
-            label += ` ${fromVersion}v${data.version}`;
+        const label = "Update available!";
+        if (data.version && currentVersion && currentVersion !== data.version) {
+            const arrow = document.createElement("i");
+            arrow.className = "small";
+            arrow.setAttribute("aria-hidden", "true");
+            arrow.textContent = "arrow_forward";
+            const fromVersion = `v${currentVersion}`;
+            const toVersion = `v${data.version}`;
+            updateButton.replaceChildren(`${label} ${fromVersion}`, arrow, toVersion);
+            updateButton.setAttribute("aria-label", `${label} ${fromVersion} to ${toVersion}`);
+        } else {
+            updateButton.textContent = data.version ? `${label} v${data.version}` : label;
+            updateButton.removeAttribute("aria-label");
         }
-        updateButton.textContent = label;
         updateButton.hidden = false;
     });
     updateButton.addEventListener("click", () => {
@@ -1132,6 +1140,7 @@ function initGraphOptionsDialog() {
         suppressPointerClick = true;
         graphOptionsButton.setPointerCapture(event.pointerId);
         openGraphOptions();
+        graphOptionsDialog.focus({ preventScroll: true });
     });
     graphOptionsButton.addEventListener("touchstart", event => {
         // Claim the touch before the browser recognizes its own long-press gesture.
