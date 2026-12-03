@@ -830,6 +830,8 @@ function openWeightForm() {
     clearTimeout(weightSaveToastTimeout);
     weightSaveToast.textContent = "";
     weightFormNotice.textContent = "";
+    submitButton.textContent = "Submit";
+    submitButton.formNoValidate = !isParticipantAccount();
     weightFormDialog.showModal();
     weightInput.focus();
 }
@@ -838,7 +840,7 @@ async function logWeight(event) {
     event.preventDefault();
     if (submitButton.disabled) return;
     if (!isParticipantAccount()) {
-        weightFormNotice.textContent = "Sign in with a participant account to log a weigh-in.";
+        submitButton.textContent = "You CAN'T log weights you're mearly a guest";
         return;
     }
 

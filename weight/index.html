@@ -1,296 +1,433 @@
 <!doctype html>
 <html lang="en">
-	<head>
-		<meta charset="UTF-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<meta name="theme-color" content="#fcfcff" />
-		<meta name="apple-mobile-web-app-title" content="Weight Tracker" />
-		<title>Weight Loss Competition Tracker</title>
-		<link rel="manifest" href="manifest.webmanifest" />
-		<link rel="icon" href="favicon.ico" />
-		<link rel="apple-touch-icon" href="icon-192.png" sizes="192x192" />
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#fcfcff" />
+    <meta name="apple-mobile-web-app-title" content="Weight Tracker" />
+    <title>Weight Loss Competition Tracker</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="favicon.ico" />
+    <link rel="apple-touch-icon" href="icon-192.png" sizes="192x192" />
 
-		<link rel="preconnect" href="https://fonts.googleapis.com" />
-		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-		<link
-			href="https://fonts.googleapis.com/css2?family=Roboto+Mono:ital,wght@0,500..700;1,500..700&display=swap"
-			media="print"
-			onload="this.media = 'all'"
-			rel="stylesheet" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Roboto+Mono:ital,wght@0,500..700;1,500..700&display=swap"
+      media="print"
+      onload="this.media = 'all'"
+      rel="stylesheet"
+    />
 
-		<script defer crossorigin="anonymous" src="https://cdnjs.cloudflare.com/ajax/libs/pocketbase/0.25.0/pocketbase.umd.js"></script>
-		<script defer src="app.js"></script>
+    <script
+      defer
+      crossorigin="anonymous"
+      src="https://cdnjs.cloudflare.com/ajax/libs/pocketbase/0.25.0/pocketbase.umd.js"
+    ></script>
+    <script defer src="app.js"></script>
 
-		<link
-			href="https://cdn.jsdelivr.net/npm/beercss@3.9.7/dist/cdn/beer.min.css"
-			crossorigin="anonymous"
-			rel="stylesheet" />
-		<script
-			type="module"
-			src="https://cdn.jsdelivr.net/npm/beercss@3.9.7/dist/cdn/beer.min.js"></script>
-		<script
-			type="module"
-			src="https://cdn.jsdelivr.net/npm/material-dynamic-colors@1.1.2/dist/cdn/material-dynamic-colors.min.js"></script>
+    <link
+      href="https://cdn.jsdelivr.net/npm/beercss@3.9.7/dist/cdn/beer.min.css"
+      crossorigin="anonymous"
+      rel="stylesheet"
+    />
+    <script
+      type="module"
+      src="https://cdn.jsdelivr.net/npm/beercss@3.9.7/dist/cdn/beer.min.js"
+    ></script>
+    <script
+      type="module"
+      src="https://cdn.jsdelivr.net/npm/material-dynamic-colors@1.1.2/dist/cdn/material-dynamic-colors.min.js"
+    ></script>
 
-		<link rel="stylesheet" href="styles.css" />
-	</head>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
 
-	<body class="light">
-		<script>
-			const themePreferenceKey = "weight.theme";
-			try {
-				if (localStorage.getItem(themePreferenceKey) === "dark") {
-					document.body.classList.replace("light", "dark");
-				}
-			} catch {
-				// Keep the default theme when browser storage is blocked.
-			}
-		</script>
-		<header
-			style="
-				flex-direction: row;
-				align-items: center;
-				justify-content: space-between;
-			">
-			<h1 style="margin: 1em 0em; margin-right: 1em">
-				Weight Loss Competition Tracker
-			</h1>
-			<button
-				type="button"
-				id="settingsButton"
-				class="transparent circle settings-icon-button ripple"
-				aria-label="Settings"
-				aria-haspopup="dialog"
-				aria-controls="settingsDialog">
-				<i aria-hidden="true">settings</i>
-			</button>
-		</header>
+  <body class="light">
+    <script>
+      const themePreferenceKey = "weight.theme";
+      try {
+        if (localStorage.getItem(themePreferenceKey) === "dark") {
+          document.body.classList.replace("light", "dark");
+        }
+      } catch {
+        // Keep the default theme when browser storage is blocked.
+      }
+    </script>
+    <header
+      style="
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      "
+    >
+      <h1 style="margin: 1em 0em; margin-right: 1em">
+        Weight Loss Competition Tracker
+      </h1>
+      <button
+        type="button"
+        id="settingsButton"
+        class="transparent circle settings-icon-button ripple"
+        aria-label="Settings"
+        aria-haspopup="dialog"
+        aria-controls="settingsDialog"
+      >
+        <i aria-hidden="true">settings</i>
+      </button>
+    </header>
 
-		<dialog
-			class="max"
-			style="
-				justify-content: center;
-				align-items: center;
-				align-content: center;
-			"
-			id="signindialog">
-			<div id="sid_progress" style="display: none">
-				<progress id="sid_progressbar" class="circle large"></progress>
+    <dialog
+      class="max"
+      style="
+        justify-content: center;
+        align-items: center;
+        align-content: center;
+      "
+      id="signindialog"
+    >
+      <div id="sid_progress" style="display: none">
+        <progress id="sid_progressbar" class="circle large"></progress>
 
-				<div style="display: contents" id="loadingtext">
-					<div>AAAAAAAAAA</div>
-					<div>LOADING.. .</div>
-					<div>GOTTA GO FAST</div>
-					<div>URANIUM TIME</div>
-					<div>200000 calories</div>
-					<div>!!!!!!!!!!!</div>
-					<div>FATASS</div>
-					<div>BRRRRRR</div>
-					<div>WOAMAAPAO</div>
-					<div>HELP HELP HELP</div>
-					<div>92.251.80.174</div>
-				</div>
-			</div>
-			<div id="sid_words" style="display: none">
-				<h5 style="text-align: center">Who are you?</h5>
-				<nav id="participantButtons" class="center-align">
-					<form
-						id="signinForm"
-						style="display: flex; flex-direction: column; gap: 1em">
-						<div style="margin: 0" class="field label suffix border">
-							<input
-								type="text"
-								autocomplete="off"
-								id="usernameInput"
-								required />
-							<label for="usernameInput">Username</label>
-							<i>person</i>
-						</div>
+        <div style="display: contents" id="loadingtext">
+          <div>AAAAAAAAAA</div>
+          <div>LOADING.. .</div>
+          <div>GOTTA GO FAST</div>
+          <div>URANIUM TIME</div>
+          <div>200000 calories</div>
+          <div>!!!!!!!!!!!</div>
+          <div>FATASS</div>
+          <div>BRRRRRR</div>
+          <div>WOAMAAPAO</div>
+          <div>HELP HELP HELP</div>
+          <div>92.251.80.174</div>
+        </div>
+      </div>
+      <div id="sid_words" style="display: none">
+        <h5 style="text-align: center">Who are you?</h5>
+        <nav id="participantButtons" class="center-align">
+          <form
+            id="signinForm"
+            style="display: flex; flex-direction: column; gap: 1em"
+          >
+            <div style="margin: 0" class="field label suffix border">
+              <input
+                type="text"
+                autocomplete="off"
+                id="usernameInput"
+                required
+              />
+              <label for="usernameInput">Username</label>
+              <i>person</i>
+            </div>
 
-						<div style="margin: 0" class="field label suffix border">
-							<input
-								id="passwordInput"
-								type="password"
-								autocomplete="current-password"
-								required />
-							<label for="passwordInput">Password</label>
-							<i>password</i>
-						</div>
+            <div style="margin: 0" class="field label suffix border">
+              <input
+                id="passwordInput"
+                type="password"
+                autocomplete="current-password"
+                required
+              />
+              <label for="passwordInput">Password</label>
+              <i>password</i>
+            </div>
 
-						<p id="signinNotice" role="status" hidden></p>
-						<button type="submit" class="ripple">
-							Sign In
-						</button>
-						<button type="button" id="guestSignInButton" class="ripple">
-							Sign in as Guest
-						</button>
-					</form>
-				</nav>
-			</div>
-		</dialog>
+            <p id="signinNotice" role="status" hidden></p>
+            <button type="submit" class="ripple">Sign In</button>
+            <button type="button" id="guestSignInButton" class="ripple">
+              Sign in as Guest
+            </button>
+          </form>
+        </nav>
+      </div>
+    </dialog>
 
-		<main style="display: flex; flex-direction: column">
-			<div style="display: flex; margin: 1em; align-items: center">
-				<h1 style="text-align: center; width: 50%" id="welcomeText">Hello</h1>
+    <main style="display: flex; flex-direction: column">
+      <div style="display: flex; margin: 1em; align-items: center">
+        <h1 style="text-align: center; width: 50%" id="welcomeText">Hello</h1>
 
-				<button
-					style="width: 50%; box-sizing: border-box"
-					type="button"
-					id="logweightbutton"
-					class="ripple"
-					disabled>
-					Log Weight
-				</button>
-			</div>
-			<button type="button" id="appUpdateButton" class="border ripple" hidden>Update available · Reload</button>
-			<div class="tracker-layout">
-				<div class="tracker-chart">
-					<p id="competitionNotice" role="status" hidden></p>
-					<p id="chartNotice" role="status" hidden></p>
-					<div class="graph-controls">
-						<div class="tabs" id="GraphTabs" role="group" aria-label="Chart mode">
-							<button type="button" class="ripple" value="Absolute" aria-pressed="true">Absolute</button>
-							<button type="button" class="ripple" value="Relative" aria-pressed="false">Relative</button>
-							<button type="button" class="ripple" value="Progress" aria-pressed="false">Progress</button>
-						</div>
-						<button type="button" id="graphOptionsButton" class="transparent circle settings-icon-button ripple"
-							aria-label="Graph options" aria-haspopup="dialog" aria-controls="graphOptionsDialog">
-							<i aria-hidden="true">tune</i>
-						</button>
-					</div>
-					<div class="tracker-plot">
-						<canvas id="ProgressGraph"></canvas>
-					</div>
-					<div id="graphTimeline" class="graph-timeline" role="group" aria-label="Graph date range" hidden>
-						<div id="graphTimelineTrack" class="graph-timeline-track">
-							<div class="graph-timeline-selection" aria-hidden="true"></div>
-							<span class="graph-timeline-handle graph-timeline-handle-start">
-								<input type="range" id="graphTimelineStart" step="any" aria-label="Start date" aria-controls="ProgressGraph" />
-							</span>
-							<span class="graph-timeline-handle graph-timeline-handle-end">
-								<input type="range" id="graphTimelineEnd" step="any" aria-label="End date" aria-controls="ProgressGraph" />
-							</span>
-						</div>
-						<div class="graph-timeline-dates" aria-hidden="true">
-							<span id="graphTimelineStartLabel"></span>
-							<span id="graphTimelineEndLabel"></span>
-						</div>
-					</div>
-				</div>
-				<div id="recordList"></div>
-			</div>
-		</main>
-		<div id="weightSaveToast" role="status"></div>
+        <button
+          style="width: 50%; box-sizing: border-box"
+          type="button"
+          id="logweightbutton"
+          class="ripple"
+          disabled
+        >
+          Log Weight
+        </button>
+      </div>
+      <button type="button" id="appUpdateButton" class="border ripple" hidden>
+        Update available!
+      </button>
+      <div class="tracker-layout">
+        <div class="tracker-chart">
+          <p id="competitionNotice" role="status" hidden></p>
+          <p id="chartNotice" role="status" hidden></p>
+          <div class="graph-controls">
+            <div
+              class="tabs"
+              id="GraphTabs"
+              role="group"
+              aria-label="Chart mode"
+            >
+              <button
+                type="button"
+                class="ripple"
+                value="Absolute"
+                aria-pressed="true"
+              >
+                Absolute
+              </button>
+              <button
+                type="button"
+                class="ripple"
+                value="Relative"
+                aria-pressed="false"
+              >
+                Relative
+              </button>
+              <button
+                type="button"
+                class="ripple"
+                value="Progress"
+                aria-pressed="false"
+              >
+                Progress
+              </button>
+            </div>
+            <button
+              type="button"
+              id="graphOptionsButton"
+              class="transparent circle settings-icon-button ripple"
+              aria-label="Graph options"
+              aria-haspopup="dialog"
+              aria-controls="graphOptionsDialog"
+            >
+              <i aria-hidden="true">tune</i>
+            </button>
+          </div>
+          <div class="tracker-plot">
+            <canvas id="ProgressGraph"></canvas>
+          </div>
+          <div
+            id="graphTimeline"
+            class="graph-timeline"
+            role="group"
+            aria-label="Graph date range"
+            hidden
+          >
+            <div id="graphTimelineTrack" class="graph-timeline-track">
+              <div class="graph-timeline-selection" aria-hidden="true"></div>
+              <span class="graph-timeline-handle graph-timeline-handle-start">
+                <input
+                  type="range"
+                  id="graphTimelineStart"
+                  step="any"
+                  aria-label="Start date"
+                  aria-controls="ProgressGraph"
+                />
+              </span>
+              <span class="graph-timeline-handle graph-timeline-handle-end">
+                <input
+                  type="range"
+                  id="graphTimelineEnd"
+                  step="any"
+                  aria-label="End date"
+                  aria-controls="ProgressGraph"
+                />
+              </span>
+            </div>
+            <div class="graph-timeline-dates" aria-hidden="true">
+              <span id="graphTimelineStartLabel"></span>
+              <span id="graphTimelineEndLabel"></span>
+            </div>
+          </div>
+        </div>
+        <div id="recordList"></div>
+      </div>
+    </main>
+    <div id="weightSaveToast" role="status"></div>
 
-		<dialog id="settingsDialog" class="max settings-dialog" aria-labelledby="settingsDialogTitle">
-			<div class="settings-top-bar">
-				<div class="settings-top-bar-content">
-					<button type="button" id="closeSettingsButton" class="transparent circle settings-icon-button ripple" aria-label="Back" autofocus>
-						<i aria-hidden="true">arrow_back</i>
-					</button>
-					<h2 id="settingsDialogTitle">Settings</h2>
-				</div>
-			</div>
-			<div class="settings-content">
-				<div id="competitionControls" hidden>
-					<div class="settings-row settings-picker">
-						<i aria-hidden="true">groups</i>
-						<span id="competitionPickerLabel">Competition</span>
-						<i class="settings-trailing-icon" aria-hidden="true">expand_more</i>
-						<select id="competitionSelect" aria-labelledby="competitionPickerLabel">
-							<option value="">All Friends</option>
-						</select>
-					</div>
-					<button type="button" id="newCompetitionButton" class="settings-row ripple">
-						<i aria-hidden="true">add</i>
-						<span>New Competition</span>
-					</button>
-				</div>
-				<button type="button" id="darkModeSwitch" class="settings-row settings-switch ripple" role="switch" aria-checked="false">
-					<i aria-hidden="true">dark_mode</i>
-					<span>Dark mode</span>
-					<span class="settings-switch-track" aria-hidden="true"></span>
-				</button>
-				<a class="settings-row ripple" href="./privacy/" target="_blank" rel="noopener" aria-label="Privacy Notice (opens in a new tab)">
-					<i aria-hidden="true">privacy_tip</i>
-					<span>Privacy Notice</span>
-					<i class="settings-trailing-icon" aria-hidden="true">open_in_new</i>
-				</a>
-				<div class="settings-account">
-					<button type="button" id="signinbutton" class="settings-row ripple" onclick="signOut()" disabled>
-						<i aria-hidden="true">logout</i>
-						<span>Sign Out</span>
-					</button>
-				</div>
-			</div>
-		</dialog>
+    <dialog
+      id="settingsDialog"
+      class="max settings-dialog"
+      aria-labelledby="settingsDialogTitle"
+    >
+      <div class="settings-top-bar">
+        <div class="settings-top-bar-content">
+          <button
+            type="button"
+            id="closeSettingsButton"
+            class="transparent circle settings-icon-button ripple"
+            aria-label="Back"
+            autofocus
+          >
+            <i aria-hidden="true">arrow_back</i>
+          </button>
+          <h2 id="settingsDialogTitle">Settings</h2>
+        </div>
+      </div>
+      <div class="settings-content">
+        <div id="competitionControls" hidden>
+          <div class="settings-row settings-picker">
+            <i aria-hidden="true">groups</i>
+            <span id="competitionPickerLabel">Competition</span>
+            <i class="settings-trailing-icon" aria-hidden="true">expand_more</i>
+            <select
+              id="competitionSelect"
+              aria-labelledby="competitionPickerLabel"
+            >
+              <option value="">All Friends</option>
+            </select>
+          </div>
+          <button
+            type="button"
+            id="newCompetitionButton"
+            class="settings-row ripple"
+          >
+            <i aria-hidden="true">add</i>
+            <span>New Competition</span>
+          </button>
+        </div>
+        <button
+          type="button"
+          id="darkModeSwitch"
+          class="settings-row settings-switch ripple"
+          role="switch"
+          aria-checked="false"
+        >
+          <i aria-hidden="true">dark_mode</i>
+          <span>Dark mode</span>
+          <span class="settings-switch-track" aria-hidden="true"></span>
+        </button>
+        <a
+          class="settings-row ripple"
+          href="./privacy/"
+          target="_blank"
+          rel="noopener"
+          aria-label="Privacy Notice (opens in a new tab)"
+        >
+          <i aria-hidden="true">privacy_tip</i>
+          <span>Privacy Notice</span>
+          <i class="settings-trailing-icon" aria-hidden="true">open_in_new</i>
+        </a>
+        <div class="settings-account">
+          <button
+            type="button"
+            id="signinbutton"
+            class="settings-row ripple"
+            onclick="signOut()"
+            disabled
+          >
+            <i aria-hidden="true">logout</i>
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </div>
+    </dialog>
 
-		<dialog id="graphOptionsDialog" class="max settings-dialog" aria-labelledby="graphOptionsTitle">
-			<div class="settings-top-bar">
-				<div class="settings-top-bar-content">
-					<button type="button" id="closeGraphOptionsButton" class="transparent circle settings-icon-button ripple" aria-label="Back" autofocus>
-						<i aria-hidden="true">arrow_back</i>
-					</button>
-					<h2 id="graphOptionsTitle">Graph options</h2>
-				</div>
-			</div>
-			<div class="settings-content">
-				<button type="button" id="graphPointsSwitch" class="settings-row settings-switch ripple" role="switch" aria-checked="true">
-					<i aria-hidden="true">scatter_plot</i>
-					<span>Show dots</span>
-					<span class="settings-switch-track" aria-hidden="true"></span>
-				</button>
-				<button type="button" id="graphSmoothingSwitch" class="settings-row settings-switch ripple" role="switch" aria-checked="false">
-					<i aria-hidden="true">show_chart</i>
-					<span>Smoothing</span>
-					<span class="settings-switch-track" aria-hidden="true"></span>
-				</button>
-			</div>
-		</dialog>
+    <dialog
+      id="graphOptionsDialog"
+      class="max settings-dialog"
+      aria-labelledby="graphOptionsTitle"
+    >
+      <div class="settings-top-bar">
+        <div class="settings-top-bar-content">
+          <button
+            type="button"
+            id="closeGraphOptionsButton"
+            class="transparent circle settings-icon-button ripple"
+            aria-label="Back"
+            autofocus
+          >
+            <i aria-hidden="true">arrow_back</i>
+          </button>
+          <h2 id="graphOptionsTitle">Graph options</h2>
+        </div>
+      </div>
+      <div class="settings-content">
+        <button
+          type="button"
+          id="graphPointsSwitch"
+          class="settings-row settings-switch ripple"
+          role="switch"
+          aria-checked="true"
+        >
+          <i aria-hidden="true">scatter_plot</i>
+          <span>Show dots</span>
+          <span class="settings-switch-track" aria-hidden="true"></span>
+        </button>
+        <button
+          type="button"
+          id="graphSmoothingSwitch"
+          class="settings-row settings-switch ripple"
+          role="switch"
+          aria-checked="false"
+        >
+          <i aria-hidden="true">show_chart</i>
+          <span>Smoothing</span>
+          <span class="settings-switch-track" aria-hidden="true"></span>
+        </button>
+      </div>
+    </dialog>
 
-		<dialog id="weightFormDialog" class="max" aria-labelledby="weightFormTitle">
-			<h2 id="weightFormTitle" style="margin-bottom: 1em">Log Weight</h2>
+    <dialog id="weightFormDialog" class="max" aria-labelledby="weightFormTitle">
+      <h2 id="weightFormTitle" style="margin-bottom: 1em">Log Weight</h2>
 
-			<form id="weightForm">
-				<div style="padding: 1em">
-					<div style="margin: 0" class="field label suffix border">
-						<input type="number" id="weightInput" inputmode="decimal" step="any" required autofocus />
-						<label for="weightInput">Weight (kg)</label>
-						<i>scale</i>
-					</div>
-					<p id="weightFormNotice" role="status"></p>
-				</div>
+      <form id="weightForm">
+        <div style="padding: 1em">
+          <div style="margin: 0" class="field label suffix border">
+            <input
+              type="number"
+              id="weightInput"
+              inputmode="decimal"
+              step="any"
+              required
+              autofocus
+            />
+            <label for="weightInput">Weight (kg)</label>
+            <i>scale</i>
+          </div>
+          <p id="weightFormNotice" role="status"></p>
+        </div>
 
-				<nav class="right-align">
-					<button type="button" id="cancelWeightButton" class="border ripple">Cancel</button>
-					<button type="submit" id="submitButton" class="ripple">Submit</button>
-				</nav>
-			</form>
-		</dialog>
+        <nav class="right-align">
+          <button type="button" id="cancelWeightButton" class="border ripple">
+            Cancel
+          </button>
+          <button type="submit" id="submitButton" class="ripple">Submit</button>
+        </nav>
+      </form>
+    </dialog>
 
-		<dialog id="competitionDialog" aria-labelledby="competitionDialogTitle">
-			<h2 id="competitionDialogTitle">New Competition</h2>
-			<form id="competitionForm">
-				<fieldset class="competition-friends">
-					<legend>Friends to include</legend>
-					<div id="competitionFriends"></div>
-				</fieldset>
-				<div class="field label border">
-					<input type="text" id="competitionName" maxlength="80" />
-					<label for="competitionName">Name (optional)</label>
-				</div>
-				<div class="field label border">
-					<input type="date" id="competitionStartDate" required />
-					<label for="competitionStartDate">Start Date</label>
-				</div>
-				<p id="competitionFormNotice" role="status" hidden></p>
-				<nav class="right-align">
-					<button type="button" id="cancelCompetitionButton" class="border ripple">
-						Cancel
-					</button>
-					<button type="submit" id="createCompetitionButton" class="ripple">Create</button>
-				</nav>
-			</form>
-		</dialog>
-	</body>
+    <dialog id="competitionDialog" aria-labelledby="competitionDialogTitle">
+      <h2 id="competitionDialogTitle">New Competition</h2>
+      <form id="competitionForm">
+        <fieldset class="competition-friends">
+          <legend>Friends to include</legend>
+          <div id="competitionFriends"></div>
+        </fieldset>
+        <div class="field label border">
+          <input type="text" id="competitionName" maxlength="80" />
+          <label for="competitionName">Name (optional)</label>
+        </div>
+        <div class="field label border">
+          <input type="date" id="competitionStartDate" required />
+          <label for="competitionStartDate">Start Date</label>
+        </div>
+        <p id="competitionFormNotice" role="status" hidden></p>
+        <nav class="right-align">
+          <button
+            type="button"
+            id="cancelCompetitionButton"
+            class="border ripple"
+          >
+            Cancel
+          </button>
+          <button type="submit" id="createCompetitionButton" class="ripple">
+            Create
+          </button>
+        </nav>
+      </form>
+    </dialog>
+  </body>
 </html>
