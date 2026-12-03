@@ -105,6 +105,8 @@ async function cacheAppRelease() {
     headers.delete("Content-Encoding");
     headers.delete("Content-Length");
     headers.set("X-Weight-Release", release);
+    const version = html.match(/<html\b[^>]*\bdata-app-version="([1-9]\d*)"/i)?.[1];
+    if (version) headers.set("X-Weight-Version", version);
     await cache.put(shellURL.href, new Response(html, { headers }));
 
     const entries = await cache.keys();
@@ -122,12 +124,14 @@ function checkForUpdate() {
 
 self.addEventListener("install", event => {
     event.waitUntil((async () => {
-        if (await cachedResponse(shellURL.href)) return;
-        await Promise.all([
-            checkForUpdate(),
-            Promise.allSettled(coreDependencies.map(url =>
-                cacheDependency(new Request(url, { mode: "cors", cache: "force-cache" }))))
-        ]);
+        if (!await cachedResponse(shellURL.href)) {
+            await Promise.all([
+                checkForUpdate(),
+                Promise.allSettled(coreDependencies.map(url =>
+                    cacheDependency(new Request(url, { mode: "cors", cache: "force-cache" }))))
+            ]);
+        }
+        await self.skipWaiting();
     })());
 });
 
@@ -161,7 +165,9 @@ self.addEventListener("message", event => {
     if (event.data?.type !== "CHECK_WEIGHT_APP_RELEASE") return;
     event.waitUntil((async () => {
         if (event.data.refresh) await checkForUpdate().catch(() => {});
-        const release = await currentRelease();
-        if (release) event.source?.postMessage({ type: "WEIGHT_APP_RELEASE", release });
+        const page = await cachedResponse(shellURL.href);
+        const release = page?.headers.get("X-Weight-Release");
+        const version = page?.headers.get("X-Weight-Version");
+        if (release) event.source?.postMessage({ type: "WEIGHT_APP_RELEASE", release, version });
     })());
 });

@@ -45,6 +45,7 @@ const cancelCompetitionButton = document.getElementById("cancelCompetitionButton
 const newCompetitionButton = document.getElementById("newCompetitionButton");
 
 // Global state
+const appVersion = document.documentElement.dataset.appVersion;
 const chartModeKey = "weight.chartMode";
 const graphOptionsKey = "weight.graphOptions";
 let GLOBALmode = "Absolute";
@@ -913,10 +914,23 @@ async function setupAppCache() {
 
     const updateButton = document.getElementById("appUpdateButton");
     let currentRelease = document.documentElement.dataset.appRelease;
+    let currentVersion = appVersion;
     navigator.serviceWorker.addEventListener("message", ({ data }) => {
         if (data?.type !== "WEIGHT_APP_RELEASE" || !data.release) return;
         currentRelease ??= data.release;
-        updateButton.hidden = data.release === currentRelease;
+        if (data.release === currentRelease) {
+            currentVersion ??= data.version;
+            updateButton.hidden = true;
+            return;
+        }
+
+        let label = "Update available!";
+        if (data.version) {
+            const fromVersion = currentVersion && currentVersion !== data.version ? `v${currentVersion} → ` : "";
+            label += ` ${fromVersion}v${data.version}`;
+        }
+        updateButton.textContent = label;
+        updateButton.hidden = false;
     });
     updateButton.addEventListener("click", () => {
         if (!document.querySelector("dialog[open]")) location.reload();
@@ -928,6 +942,7 @@ async function setupAppCache() {
         const checkForUpdate = (refresh = true) => {
             registration.active?.postMessage({ type: "CHECK_WEIGHT_APP_RELEASE", refresh });
         };
+        navigator.serviceWorker.addEventListener("controllerchange", () => checkForUpdate());
         checkForUpdate(Boolean(currentRelease));
         document.addEventListener("visibilitychange", () => {
             if (document.visibilityState === "visible") checkForUpdate();
@@ -998,6 +1013,7 @@ function init() {
         rememberCompetition(competitionSelect.value);
         void refreshCompetitionWeights();
     });
+    showNotice(document.getElementById("settingsAppVersion"), appVersion ? `v${appVersion}` : "");
     settingsButton.addEventListener("click", () => settingsDialog.showModal());
     closeSettingsButton.addEventListener("click", () => settingsDialog.close());
     graphOptionsButton.addEventListener("click", () => graphOptionsDialog.showModal());
