@@ -59,6 +59,7 @@ jobs:
           repository: Joedotmt/Weight-Loss-Competition
           ref: ${{ needs.tracker.outputs.revision }}
           path: tracker
+          fetch-depth: 0
           persist-credentials: false
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
@@ -74,6 +75,16 @@ jobs:
           rm -rf -- _site/weight
           mkdir -p _site/weight
           git -C tracker archive HEAD | tar -xf - -C _site/weight
+          # v39 was the app's first release in the tracker repository.
+          baseline=039547801f7e9655a1a9898883331cf01408479c
+          git -C tracker merge-base --is-ancestor "$baseline" HEAD
+          changes=$(git -C tracker rev-list --count --first-parent "$baseline..HEAD" -- . \
+            ':(exclude,glob)**/.*' ':(exclude,glob)**/.*/**')
+          version=$((39 + changes))
+          page=_site/weight/index.html
+          sed -i -E "/<html[[:space:]]/s/data-app-version=\"[1-9][0-9]*\"/data-app-version=\"$version\"/" "$page"
+          grep -Eq "<html[[:space:]][^>]*data-app-version=\"$version\"" "$page"
+          printf 'Publishing tracker v%s\n' "$version"
           git -C tracker rev-parse HEAD > _site/weight/revision.txt
       - name: Upload the assembled site
         uses: actions/upload-pages-artifact@v4
