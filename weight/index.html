@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- Increment data-app-version with each future commit that changes weight/. -->
-<html lang="en" data-app-version="33">
+<html lang="en" data-app-version="34">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -201,6 +201,7 @@
               class="transparent circle settings-icon-button ripple"
               aria-label="Graph options"
               aria-haspopup="dialog"
+              aria-expanded="false"
               aria-controls="graphOptionsDialog"
             >
               <i aria-hidden="true">tune</i>
@@ -267,7 +268,7 @@
           <h2 id="settingsDialogTitle">Settings</h2>
         </div>
       </div>
-      <div class="settings-content">
+      <div id="settingsMain" class="settings-content">
         <div id="competitionControls" hidden>
           <div class="settings-row settings-picker">
             <i aria-hidden="true">groups</i>
@@ -287,6 +288,7 @@
           >
             <i aria-hidden="true">add</i>
             <span>New Competition</span>
+            <i class="settings-trailing-icon" aria-hidden="true">chevron_right</i>
           </button>
         </div>
         <button
@@ -325,51 +327,55 @@
         </div>
         <p id="settingsAppVersion" hidden></p>
       </div>
+      <form id="competitionForm" class="settings-content" hidden>
+        <fieldset class="competition-friends">
+          <legend>Friends to include</legend>
+          <div id="competitionFriends"></div>
+        </fieldset>
+        <div class="field label border">
+          <input type="text" id="competitionName" maxlength="80" />
+          <label for="competitionName">Name (optional)</label>
+        </div>
+        <div class="field label border">
+          <input type="date" id="competitionStartDate" required />
+          <label for="competitionStartDate">Start Date</label>
+        </div>
+        <p id="competitionFormNotice" role="status" hidden></p>
+        <nav class="right-align">
+          <button type="submit" id="createCompetitionButton" class="ripple">
+            Create
+          </button>
+        </nav>
+      </form>
     </dialog>
 
     <dialog
       id="graphOptionsDialog"
-      class="max settings-dialog"
-      aria-labelledby="graphOptionsTitle"
+      class="graph-options-dialog settings-dialog"
+      aria-label="Graph options"
     >
-      <div class="settings-top-bar">
-        <div class="settings-top-bar-content">
-          <button
-            type="button"
-            id="closeGraphOptionsButton"
-            class="transparent circle settings-icon-button ripple"
-            aria-label="Back"
-            autofocus
-          >
-            <i aria-hidden="true">arrow_back</i>
-          </button>
-          <h2 id="graphOptionsTitle">Graph options</h2>
-        </div>
-      </div>
-      <div class="settings-content">
-        <button
-          type="button"
-          id="graphPointsSwitch"
-          class="settings-row settings-switch ripple"
-          role="switch"
-          aria-checked="true"
-        >
-          <i aria-hidden="true">scatter_plot</i>
-          <span>Show dots</span>
-          <span class="settings-switch-track" aria-hidden="true"></span>
-        </button>
-        <button
-          type="button"
-          id="graphSmoothingSwitch"
-          class="settings-row settings-switch ripple"
-          role="switch"
-          aria-checked="false"
-        >
-          <i aria-hidden="true">show_chart</i>
-          <span>Smoothing</span>
-          <span class="settings-switch-track" aria-hidden="true"></span>
-        </button>
-      </div>
+      <button
+        type="button"
+        id="graphPointsSwitch"
+        class="settings-row settings-switch ripple"
+        role="switch"
+        aria-checked="true"
+      >
+        <i aria-hidden="true">scatter_plot</i>
+        <span>Show dots</span>
+        <span class="settings-switch-track" aria-hidden="true"></span>
+      </button>
+      <button
+        type="button"
+        id="graphSmoothingSwitch"
+        class="settings-row settings-switch ripple"
+        role="switch"
+        aria-checked="false"
+      >
+        <i aria-hidden="true">show_chart</i>
+        <span>Smoothing</span>
+        <span class="settings-switch-track" aria-hidden="true"></span>
+      </button>
     </dialog>
 
     <dialog id="weightFormDialog" class="max" aria-labelledby="weightFormTitle">
@@ -401,35 +407,5 @@
       </form>
     </dialog>
 
-    <dialog id="competitionDialog" aria-labelledby="competitionDialogTitle">
-      <h2 id="competitionDialogTitle">New Competition</h2>
-      <form id="competitionForm">
-        <fieldset class="competition-friends">
-          <legend>Friends to include</legend>
-          <div id="competitionFriends"></div>
-        </fieldset>
-        <div class="field label border">
-          <input type="text" id="competitionName" maxlength="80" />
-          <label for="competitionName">Name (optional)</label>
-        </div>
-        <div class="field label border">
-          <input type="date" id="competitionStartDate" required />
-          <label for="competitionStartDate">Start Date</label>
-        </div>
-        <p id="competitionFormNotice" role="status" hidden></p>
-        <nav class="right-align">
-          <button
-            type="button"
-            id="cancelCompetitionButton"
-            class="border ripple"
-          >
-            Cancel
-          </button>
-          <button type="submit" id="createCompetitionButton" class="ripple">
-            Create
-          </button>
-        </nav>
-      </form>
-    </dialog>
   </body>
 </html>

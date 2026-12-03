@@ -470,10 +470,24 @@ select {
 }
 
 .settings-dialog {
+  --settings-easing: cubic-bezier(0.2, 0, 0, 1);
   min-inline-size: 0;
   padding: 0;
   font-family: system-ui, sans-serif;
   font-weight: 400;
+}
+
+.graph-options-dialog.settings-dialog {
+  inset: auto;
+  box-sizing: border-box;
+  inline-size: min(16rem, calc(100% - 1rem));
+  max-block-size: calc(100% - 1rem);
+  margin: 0;
+  padding-block: 0.25rem;
+  transform: none;
+  border: 1px solid var(--outline-variant);
+  border-radius: 0.875rem;
+  background: var(--surface-container-high);
 }
 
 .settings-top-bar {
@@ -526,6 +540,11 @@ select {
   font: inherit;
   letter-spacing: normal;
   text-decoration: none;
+}
+
+.graph-options-dialog .settings-row {
+  min-block-size: 3rem;
+  padding: 0.625rem 0.875rem;
 }
 
 #settingsDialog [hidden] {
@@ -583,13 +602,57 @@ select {
 }
 
 .settings-switch[aria-checked="true"] .settings-switch-track {
-  justify-content: flex-end;
   border-color: var(--primary);
   background: var(--primary);
 }
 
 .settings-switch[aria-checked="true"] .settings-switch-track::before {
   border-color: var(--on-primary);
+  transform: translateX(1.25rem);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .settings-dialog.max[open],
+  #competitionForm:not([hidden]),
+  .settings-returning #settingsMain:not([hidden]) {
+    animation: settings-enter 280ms var(--settings-easing) both;
+  }
+
+  .settings-returning #settingsMain {
+    --settings-enter-offset: -1.5rem;
+  }
+
+  .graph-options-dialog[open] {
+    transform-origin: top right;
+    animation: graph-options-enter 180ms var(--settings-easing) both;
+  }
+
+  .settings-switch-track,
+  .settings-switch-track::before {
+    transition: 220ms var(--settings-easing);
+  }
+
+  .settings-switch-track {
+    transition-property: background-color, border-color;
+  }
+
+  .settings-switch-track::before {
+    transition-property: transform, border-color;
+  }
+}
+
+@keyframes settings-enter {
+  from {
+    opacity: 0;
+    transform: translateX(var(--settings-enter-offset, 1.5rem));
+  }
+}
+
+@keyframes graph-options-enter {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
 }
 
 #settingsDialog .settings-picker {
@@ -658,20 +721,30 @@ select {
   margin: 0.5em 0 0;
 }
 
-#competitionDialog {
-  width: min(26rem, calc(100vw - 2rem));
+#competitionForm {
+  box-sizing: border-box;
+  gap: 1rem;
+  padding: 1rem 1.25rem 1.5rem;
 }
 
-#competitionDialog form {
-  margin-top: 1.25em;
+#competitionForm .field,
+#competitionForm nav {
+  margin: 0;
 }
 
 .competition-friends {
-  min-width: 0;
+  min-inline-size: 0;
   margin: 0;
-  padding: 0.25rem 0.75rem;
-  border: 1px solid var(--outline);
-  border-radius: 0.5rem;
+  padding: 0 0 0.75rem;
+  border: 0;
+  border-block-end: 1px solid var(--outline-variant);
+}
+
+.competition-friends legend {
+  padding: 0;
+  color: var(--primary);
+  font-size: 0.875rem;
+  font-weight: 500;
 }
 
 #competitionFriends {
@@ -682,10 +755,19 @@ select {
 .competition-friend {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  min-height: 2.5rem;
+  gap: 0.875rem;
+  min-block-size: 3rem;
+  font-weight: 400;
   overflow-wrap: anywhere;
   cursor: pointer;
+}
+
+.competition-friend input {
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  margin: 0;
+  accent-color: var(--primary);
 }
 
 .log {

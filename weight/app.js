@@ -3,6 +3,8 @@ const logweightbutton = document.getElementById("logweightbutton");
 const signoutButton = document.getElementById("signinbutton");
 const settingsButton = document.getElementById("settingsButton");
 const settingsDialog = document.getElementById("settingsDialog");
+const settingsDialogTitle = document.getElementById("settingsDialogTitle");
+const settingsMain = document.getElementById("settingsMain");
 const closeSettingsButton = document.getElementById("closeSettingsButton");
 const darkModeSwitch = document.getElementById("darkModeSwitch");
 const sid_progress = document.getElementById("sid_progress");
@@ -19,9 +21,9 @@ const weightSaveToast = document.getElementById("weightSaveToast");
 const signindialog = document.getElementById("signindialog");
 const signinNotice = document.getElementById("signinNotice");
 const GraphTabs = document.getElementById("GraphTabs");
+const graphPlot = document.querySelector(".tracker-plot");
 const graphOptionsButton = document.getElementById("graphOptionsButton");
 const graphOptionsDialog = document.getElementById("graphOptionsDialog");
-const closeGraphOptionsButton = document.getElementById("closeGraphOptionsButton");
 const graphPointsSwitch = document.getElementById("graphPointsSwitch");
 const graphSmoothingSwitch = document.getElementById("graphSmoothingSwitch");
 const graphTimeline = document.getElementById("graphTimeline");
@@ -34,14 +36,12 @@ const loadingText = document.getElementById('loadingtext');
 const loadingTextLines = Array.from(loadingText.children);
 const competitionSelect = document.getElementById("competitionSelect");
 const competitionNotice = document.getElementById("competitionNotice");
-const competitionDialog = document.getElementById("competitionDialog");
 const competitionForm = document.getElementById("competitionForm");
 const competitionFriends = document.getElementById("competitionFriends");
 const competitionName = document.getElementById("competitionName");
 const competitionStartDate = document.getElementById("competitionStartDate");
 const competitionFormNotice = document.getElementById("competitionFormNotice");
 const createCompetitionButton = document.getElementById("createCompetitionButton");
-const cancelCompetitionButton = document.getElementById("cancelCompetitionButton");
 const newCompetitionButton = document.getElementById("newCompetitionButton");
 
 // Global state
@@ -304,6 +304,15 @@ function selectedFriends() {
     return [...competitionFriends.querySelectorAll("input:checked")].map(input => input.value);
 }
 
+function showCompetitionPage(show) {
+    settingsMain.hidden = show;
+    competitionForm.hidden = !show;
+    settingsDialogTitle.textContent = show ? "New Competition" : "Settings";
+    settingsDialog.classList.toggle("settings-returning", !show);
+    settingsDialog.scrollTop = 0;
+    (show ? closeSettingsButton : newCompetitionButton).focus({ preventScroll: true });
+}
+
 async function openCompetitionForm() {
     const friends = [...new Set(currentUser.friends ?? [])].filter(id => id !== currentUser.id && id !== guestId);
     competitionFriends.replaceChildren();
@@ -311,7 +320,7 @@ async function openCompetitionForm() {
     competitionStartDate.value = berlinDay(new Date());
     createCompetitionButton.disabled = true;
     showNotice(competitionFormNotice, friends.length ? "Loading friends…" : "No friends are available to compete with.");
-    competitionDialog.showModal();
+    showCompetitionPage(true);
     if (!friends.length) return;
 
     try {
@@ -320,6 +329,7 @@ async function openCompetitionForm() {
             sort: "username",
             fields: "id,username"
         });
+        if (competitionForm.hidden) return;
         competitionFriends.replaceChildren(...records.map(friend => {
             const label = document.createElement("label");
             label.className = "competition-friend";
@@ -333,7 +343,7 @@ async function openCompetitionForm() {
         }));
         showNotice(competitionFormNotice, records.length ? "" : "No friends are available to compete with.");
     } catch (error) {
-        if (error.isAbort) return;
+        if (error.isAbort || competitionForm.hidden) return;
         showNotice(competitionFormNotice, "Couldn’t load your friends. Reopen the form to try again.");
         console.error("Error loading friends:", error);
     }
@@ -345,7 +355,7 @@ async function createCompetition(event) {
     const friends = selectedFriends();
     if (!friends.length) return;
     createCompetitionButton.disabled = true;
-    cancelCompetitionButton.disabled = true;
+    closeSettingsButton.disabled = true;
     showNotice(competitionFormNotice, "Creating competition…");
     let record;
     try {
@@ -365,12 +375,12 @@ async function createCompetition(event) {
         return;
     } finally {
         createCompetitionButton.disabled = !selectedFriends().length;
-        cancelCompetitionButton.disabled = false;
+        closeSettingsButton.disabled = false;
     }
     competitions = [record, ...competitions.filter(competition => competition.id !== record.id)];
     rememberCompetition(record.id);
     renderCompetitionOptions();
-    competitionDialog.close();
+    showCompetitionPage(false);
     await Promise.all([refreshCompetitionWeights(), loadCompetitions()]);
 }
 
@@ -970,6 +980,75 @@ function saveGraphOptions() {
     }
 }
 
+function positionGraphOptions() {
+    if (!graphOptionsDialog.open) return;
+
+    const gap = 8;
+    const { clientWidth, clientHeight } = document.documentElement;
+    const trigger = graphOptionsButton.getBoundingClientRect();
+    if (trigger.bottom <= 0 || trigger.top >= clientHeight) {
+        graphOptionsDialog.close();
+        return;
+    }
+
+    const plot = graphPlot.getBoundingClientRect();
+    const { offsetWidth, offsetHeight, clientHeight: dialogHeight, scrollHeight } = graphOptionsDialog;
+    const height = scrollHeight + offsetHeight - dialogHeight;
+    const bottom = clientHeight - gap;
+    const above = Math.min(trigger.top, plot.top) - gap;
+    const beside = plot.right + gap;
+    let left = Math.max(gap, Math.min(trigger.right - offsetWidth, clientWidth - gap - offsetWidth));
+    let maxHeight = clientHeight - 2 * gap;
+    let top;
+    if (above - height >= gap) {
+        top = above - height;
+    } else if (beside + offsetWidth <= clientWidth - gap) {
+        left = beside;
+        top = Math.max(gap, Math.min(trigger.top, bottom - height));
+    } else {
+        const chartBottom = graphPlot.parentElement.getBoundingClientRect().bottom + gap;
+        const below = chartBottom + height <= bottom ? chartBottom : plot.bottom + gap;
+        const spaceBelow = bottom - below;
+        const spaceAbove = above - gap;
+        const openAbove = height > spaceBelow && spaceAbove > spaceBelow;
+        top = openAbove ? gap : below;
+        maxHeight = Math.max(0, openAbove ? spaceAbove : spaceBelow);
+    }
+
+    Object.assign(graphOptionsDialog.style, {
+        left: `${left}px`, top: `${top}px`, maxBlockSize: `${maxHeight}px`
+    });
+}
+
+function initGraphOptionsDialog() {
+    graphOptionsButton.addEventListener("click", () => {
+        if (graphOptionsDialog.open) {
+            graphOptionsDialog.close();
+            return;
+        }
+        graphOptionsDialog.show();
+        graphOptionsButton.setAttribute("aria-expanded", "true");
+        positionGraphOptions();
+    });
+    graphOptionsDialog.addEventListener("close", () => {
+        graphOptionsButton.setAttribute("aria-expanded", String(graphOptionsDialog.open));
+    });
+    document.addEventListener("click", event => {
+        if (graphOptionsDialog.open && !graphOptionsDialog.contains(event.target) && !graphOptionsButton.contains(event.target)) {
+            graphOptionsDialog.close();
+        }
+    });
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && graphOptionsDialog.open) {
+            event.preventDefault();
+            graphOptionsDialog.close();
+            graphOptionsButton.focus({ preventScroll: true });
+        }
+    });
+    window.addEventListener("resize", positionGraphOptions);
+    window.addEventListener("scroll", positionGraphOptions, { passive: true });
+}
+
 function init() {
     applyTheme(document.body.classList.contains("dark"));
     darkModeSwitch.addEventListener("click", () => {
@@ -1014,10 +1093,24 @@ function init() {
         void refreshCompetitionWeights();
     });
     showNotice(document.getElementById("settingsAppVersion"), appVersion ? `v${appVersion}` : "");
-    settingsButton.addEventListener("click", () => settingsDialog.showModal());
-    closeSettingsButton.addEventListener("click", () => settingsDialog.close());
-    graphOptionsButton.addEventListener("click", () => graphOptionsDialog.showModal());
-    closeGraphOptionsButton.addEventListener("click", () => graphOptionsDialog.close());
+    settingsButton.addEventListener("click", () => {
+        settingsDialog.classList.remove("settings-returning");
+        settingsDialog.showModal();
+    });
+    closeSettingsButton.addEventListener("click", () => {
+        if (competitionForm.hidden) settingsDialog.close();
+        else showCompetitionPage(false);
+    });
+    const handleCompetitionBack = event => {
+        if (competitionForm.hidden) return;
+        event.preventDefault();
+        if (!closeSettingsButton.disabled) showCompetitionPage(false);
+    };
+    settingsDialog.addEventListener("cancel", handleCompetitionBack);
+    settingsDialog.addEventListener("keydown", event => {
+        if (event.key === "Escape") handleCompetitionBack(event);
+    });
+    initGraphOptionsDialog();
     try {
         const savedOptions = JSON.parse(localStorage.getItem(graphOptionsKey));
         showGraphPoints = savedOptions?.showGraphPoints !== false;
@@ -1042,13 +1135,9 @@ function init() {
     initGraphTimeline();
     newCompetitionButton.addEventListener("click", openCompetitionForm);
     competitionFriends.addEventListener("change", () => {
-        if (!cancelCompetitionButton.disabled) createCompetitionButton.disabled = !selectedFriends().length;
+        if (!closeSettingsButton.disabled) createCompetitionButton.disabled = !selectedFriends().length;
     });
     competitionForm.addEventListener("submit", createCompetition);
-    cancelCompetitionButton.addEventListener("click", () => competitionDialog.close());
-    competitionDialog.addEventListener("cancel", event => {
-        if (cancelCompetitionButton.disabled) event.preventDefault();
-    });
     signindialog.addEventListener("cancel", event => event.preventDefault());
     renderSignInForm();
     void tryRestoreAuth();
