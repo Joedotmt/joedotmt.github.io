@@ -94,6 +94,8 @@ body.light {
 }
 
 body {
+  --motion-enter-easing: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --motion-decelerate-easing: cubic-bezier(0, 0, 0, 1);
   font-family: "Roboto Mono", monospace, Arial, sans-serif;
   font-weight: 600;
   margin: 0;
@@ -163,7 +165,7 @@ form {
   margin: auto;
 }
 
-#weightFormDialog,
+dialog.max,
 .settings-dialog {
   /* Make the controls focusable during the tap that opens the dialog. */
   transition: none;
@@ -470,7 +472,6 @@ select {
 }
 
 .settings-dialog {
-  --settings-easing: cubic-bezier(0.2, 0, 0, 1);
   min-inline-size: 0;
   padding: 0;
   font-family: system-ui, sans-serif;
@@ -612,24 +613,27 @@ select {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .settings-dialog.max[open],
+  dialog.max[open] {
+    animation: full-screen-dialog-enter 300ms var(--motion-enter-easing) both;
+  }
+
   #competitionForm:not([hidden]),
   .settings-returning #settingsMain:not([hidden]) {
-    animation: settings-enter 280ms var(--settings-easing) both;
+    animation: settings-enter 250ms var(--motion-enter-easing) both;
   }
 
   .settings-returning #settingsMain {
-    --settings-enter-offset: -1.5rem;
+    --settings-enter-offset: -2rem;
   }
 
   .graph-options-dialog[open] {
     transform-origin: top right;
-    animation: graph-options-enter 180ms var(--settings-easing) both;
+    animation: graph-options-enter 180ms var(--motion-decelerate-easing) both;
   }
 
   .settings-switch-track,
   .settings-switch-track::before {
-    transition: 220ms var(--settings-easing);
+    transition: 200ms var(--motion-decelerate-easing);
   }
 
   .settings-switch-track {
@@ -641,10 +645,15 @@ select {
   }
 }
 
+@keyframes full-screen-dialog-enter {
+  from {
+    transform: translateY(clamp(3rem, 12svh, 6rem));
+  }
+}
+
 @keyframes settings-enter {
   from {
-    opacity: 0;
-    transform: translateX(var(--settings-enter-offset, 1.5rem));
+    transform: translateX(var(--settings-enter-offset, 2rem));
   }
 }
 
@@ -748,15 +757,25 @@ select {
 }
 
 #competitionFriends {
-  max-height: 12rem;
+  --competition-friend-row-height: 3rem;
+  block-size: calc(var(--competition-friend-count, 1) * var(--competition-friend-row-height));
+  max-block-size: calc(4 * var(--competition-friend-row-height));
   overflow-y: auto;
+}
+
+#competitionFriendsNotice {
+  margin: 0;
+  padding-block: 0.25rem;
+  color: var(--on-surface-variant);
+  font-size: 0.875rem;
+  line-height: 1.35;
 }
 
 .competition-friend {
   display: flex;
   align-items: center;
   gap: 0.875rem;
-  min-block-size: 3rem;
+  min-block-size: var(--competition-friend-row-height);
   font-weight: 400;
   overflow-wrap: anywhere;
   cursor: pointer;

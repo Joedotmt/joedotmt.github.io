@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- Increment data-app-version with each future commit that changes weight/. -->
-<html lang="en" data-app-version="34">
+<html lang="en" data-app-version="35">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -330,7 +330,10 @@
       <form id="competitionForm" class="settings-content" hidden>
         <fieldset class="competition-friends">
           <legend>Friends to include</legend>
-          <div id="competitionFriends"></div>
+          <div id="competitionFriends">
+            <p id="competitionFriendsNotice" role="status" hidden></p>
+            <div id="competitionFriendRows"></div>
+          </div>
         </fieldset>
         <div class="field label border">
           <input type="text" id="competitionName" maxlength="80" />

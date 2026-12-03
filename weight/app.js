@@ -38,6 +38,8 @@ const competitionSelect = document.getElementById("competitionSelect");
 const competitionNotice = document.getElementById("competitionNotice");
 const competitionForm = document.getElementById("competitionForm");
 const competitionFriends = document.getElementById("competitionFriends");
+const competitionFriendsNotice = document.getElementById("competitionFriendsNotice");
+const competitionFriendRows = document.getElementById("competitionFriendRows");
 const competitionName = document.getElementById("competitionName");
 const competitionStartDate = document.getElementById("competitionStartDate");
 const competitionFormNotice = document.getElementById("competitionFormNotice");
@@ -89,6 +91,7 @@ let smoothGraph = false;
 let competitions = [];
 let preferredCompetitionId = "";
 let competitionsRequest = 0;
+let competitionFriendsRequest = 0;
 let weightsRequest = 0;
 let competitionListFailed = false;
 let competitionScopeReady = false;
@@ -314,12 +317,16 @@ function showCompetitionPage(show) {
 }
 
 async function openCompetitionForm() {
+    const request = ++competitionFriendsRequest;
     const friends = [...new Set(currentUser.friends ?? [])].filter(id => id !== currentUser.id && id !== guestId);
-    competitionFriends.replaceChildren();
+    competitionFriends.style.setProperty("--competition-friend-count", String(Math.max(1, friends.length)));
+    competitionFriends.scrollTop = 0;
+    competitionFriendRows.replaceChildren();
     competitionName.value = "";
     competitionStartDate.value = berlinDay(new Date());
     createCompetitionButton.disabled = true;
-    showNotice(competitionFormNotice, friends.length ? "Loading friends…" : "No friends are available to compete with.");
+    showNotice(competitionFormNotice, "");
+    showNotice(competitionFriendsNotice, friends.length ? "Loading friends…" : "No friends are available to compete with.");
     showCompetitionPage(true);
     if (!friends.length) return;
 
@@ -329,8 +336,8 @@ async function openCompetitionForm() {
             sort: "username",
             fields: "id,username"
         });
-        if (competitionForm.hidden) return;
-        competitionFriends.replaceChildren(...records.map(friend => {
+        if (request !== competitionFriendsRequest || competitionForm.hidden) return;
+        competitionFriendRows.replaceChildren(...records.map(friend => {
             const label = document.createElement("label");
             label.className = "competition-friend";
             const checkbox = document.createElement("input");
@@ -341,10 +348,10 @@ async function openCompetitionForm() {
             label.append(checkbox, name);
             return label;
         }));
-        showNotice(competitionFormNotice, records.length ? "" : "No friends are available to compete with.");
+        showNotice(competitionFriendsNotice, records.length ? "" : "No friends are available to compete with.");
     } catch (error) {
-        if (error.isAbort || competitionForm.hidden) return;
-        showNotice(competitionFormNotice, "Couldn’t load your friends. Reopen the form to try again.");
+        if (error.isAbort || request !== competitionFriendsRequest || competitionForm.hidden) return;
+        showNotice(competitionFriendsNotice, "Couldn’t load your friends. Reopen the form to try again.");
         console.error("Error loading friends:", error);
     }
 }
